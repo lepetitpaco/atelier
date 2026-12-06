@@ -150,6 +150,28 @@ function fitsBig(hw: Hardware, id: string): boolean {
   return fitsWhole(hw, need.gb32k);
 }
 
+/**
+ * Comment un modèle tourne sur cette machine, pour l'étiquette de la bibliothèque. Pure, testée.
+ * - whole : tient entier (carte graphique, mémoire du Mac, ou RAM sans GPU) ;
+ * - spill : MoE qui déborde en RAM sur NVIDIA, correct ;
+ * - slow : modèle dense qui déborde en RAM, très lent ;
+ * - too-big : ne tient pas.
+ * Hors de NEEDS, `fallbackGb` (taille du fichier) donne une estimation.
+ */
+export type Fit = "whole" | "spill" | "slow" | "too-big";
+export function fitFor(hw: Hardware, id: string, fallbackGb?: number, fallbackMoe = false): Fit | undefined {
+  const known = NEEDS[id];
+  // Sans mesure : poids du fichier + ~20 % (cache de contexte, tampons)
+  const need = known ?? (fallbackGb ? { gb32k: fallbackGb * 1.2, moe: fallbackMoe } : undefined);
+  if (!need) return undefined;
+  if (fitsWhole(hw, need.gb32k)) return "whole";
+  if (hw.gpu !== "nvidia") return "too-big";
+  const vram = hw.vramGb - VRAM_RESERVE_GB;
+  const total = vram + Math.max(0, hw.ramGb - ramReserve(hw.ramGb));
+  if (need.gb32k + EMBED_GB > total) return "too-big";
+  return need.moe && vram >= MOE_MIN_VRAM_GB ? "spill" : "slow";
+}
+
 export type Profile = {
   preset: string;
   /** Palier affiché (ex. « NVIDIA 12 Go »). */

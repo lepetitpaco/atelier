@@ -14,7 +14,7 @@ import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
 import { DICT, langFromNavigator, translate } from "./i18n";
-import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
+import { cardsFor, chooseProfile, fitFor, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
@@ -434,4 +434,23 @@ test("i18n : mêmes clés en français et en anglais, variables remplacées", ()
   assert.equal(langFromNavigator("fr-FR"), "fr");
   assert.equal(langFromNavigator("en-US"), "en");
   assert.equal(langFromNavigator(undefined), "en");
+});
+
+test("fitFor : étiquette tient / déborde / lent / trop gros", () => {
+  const me = { gpu: "nvidia" as const, vramGb: 12, ramGb: 40 };
+  assert.equal(fitFor(me, "qwen3.5:9b"), "whole");
+  assert.equal(fitFor(me, "gemma4:26b-a4b-it-qat"), "spill"); // MoE en VRAM + RAM
+  assert.equal(fitFor(me, "qwen3.8:27b"), "slow"); // dense qui déborde
+  assert.equal(fitFor({ ...me, ramGb: 16 }, "qwen4:35b-a3b"), "too-big");
+  const mac16 = { gpu: "apple" as const, vramGb: 16, ramGb: 16 };
+  assert.equal(fitFor(mac16, "qwen3.5:9b"), "whole");
+  assert.equal(fitFor(mac16, "gpt-oss:20b"), "too-big"); // Mac : pas de débordement
+  assert.equal(fitFor({ gpu: "none", vramGb: 0, ramGb: 8 }, "qwen3.5:2b"), "whole");
+  assert.equal(fitFor(me, "inconnu:7b"), undefined);
+  assert.equal(fitFor(me, "inconnu:7b", 4.7), "whole"); // estimation par la taille du fichier
+  // Le profil choisi est cohérent : ses modèles ne sont jamais « trop gros »
+  for (const hw of [me, mac16, { gpu: "none" as const, vramGb: 0, ramGb: 32 }]) {
+    const p = chooseProfile(hw);
+    for (const id of p.pack.filter((m) => m !== "embeddinggemma")) assert.notEqual(fitFor(hw, id), "too-big", `${id} sur ${hw.gpu}`);
+  }
 });
