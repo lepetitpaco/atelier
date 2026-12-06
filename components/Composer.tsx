@@ -78,7 +78,8 @@ export const Composer = forwardRef<
   }, [menu]);
 
   const mode = modes.find((m) => m.id === modeId) ?? modes[0];
-  const isInstalled = (model: string) => installed.some((i) => i.name === model || i.name === `${model}:latest`);
+  // Auto (#8) n'a pas de modèle à lui : il choisit l'un des modes à chaque message
+  const isInstalled = (model: string) => model === "auto" || installed.some((i) => i.name === model || i.name === `${model}:latest`);
   const fitOf = (model: string) => catalog.find((c) => c.id === model)?.fit;
 
   const addFiles = async (list: FileList | File[]) => {
@@ -223,7 +224,7 @@ export const Composer = forwardRef<
             <button type="button" className={`mode-btn ${missing ? "missing" : ""}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
               <ModeIcon size={15} />
               <span>{mode.label}</span>
-              <span className="mode-model">{mode.model}</span>
+              <span className="mode-model">{mode.id === "auto" ? "choisit seul" : mode.model}</span>
               <ChevronDown size={14} />
             </button>
             {menu && (
@@ -251,8 +252,14 @@ export const Composer = forwardRef<
                         <small>{m.hint}</small>
                       </span>
                       <span className="mode-item-meta">
-                        <code>{m.model}</code>
-                        {!ok ? <span className="chip chip-warn">à télécharger</span> : fit === "hybrid" ? <span className="chip chip-mid">GPU+RAM</span> : <span className="chip chip-ok">100 % GPU</span>}
+                        {m.id === "auto" ? (
+                          <span className="chip">selon le message</span>
+                        ) : (
+                          <>
+                            <code>{m.model}</code>
+                            {!ok ? <span className="chip chip-warn">à télécharger</span> : fit === "hybrid" ? <span className="chip chip-mid">GPU+RAM</span> : <span className="chip chip-ok">100 % GPU</span>}
+                          </>
+                        )}
                       </span>
                     </button>
                   );

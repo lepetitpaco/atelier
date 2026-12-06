@@ -233,6 +233,11 @@ export function Thread({
                 )}
                 {t.stats && (
                   <span className="stats">
+                    {t.stats.auto ? (
+                      <span className="auto-chip" title={`Choisi par le mode Auto (${t.stats.auto.by}) : ${t.stats.auto.reason}`}>
+                        Auto → {modes.find((m) => m.id === t.stats!.mode)?.label ?? t.stats.mode}
+                      </span>
+                    ) : null}
                     <span>{t.model}</span>
                     {t.stats.tokensPerSecond ? <span>{t.stats.tokensPerSecond} tok/s</span> : null}
                     {t.stats.firstTokenMs ? <span>1er jeton {(t.stats.firstTokenMs / 1000).toFixed(1)} s</span> : null}
@@ -241,6 +246,7 @@ export function Thread({
                       <span className={t.stats.gpuPercent < 100 ? "warn" : "ok"}>{t.stats.gpuPercent} % GPU</span>
                     ) : null}
                     {t.stats.memoriesUsed ? <span>{t.stats.memoriesUsed} souvenir{t.stats.memoriesUsed > 1 ? "s" : ""}</span> : null}
+                    {t.stats.auto?.suggest ? <span className="warn" title={t.stats.auto.suggest}>Recherche approfondie conseillée</span> : null}
                     {t.stats.knowledge?.length ? <span title={t.stats.knowledge.join(", ")}>{t.stats.knowledge.length} fichier{t.stats.knowledge.length > 1 ? "s" : ""}</span> : null}
                   </span>
                 )}

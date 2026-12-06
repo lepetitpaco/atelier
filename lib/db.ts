@@ -191,6 +191,8 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX link_chunks_file ON link_chunks(link_id, rel_path);
   `,
+  // v4 — mode Auto : choix de l'aiguilleur (mode, raison, par règles ou par le modèle, durée)
+  `ALTER TABLE usage_log ADD COLUMN route TEXT;`,
 ];
 
 function migrate(db: DB) {

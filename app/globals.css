@@ -947,6 +947,11 @@ button.conv-row {
 .stats .ok {
   color: var(--ok);
 }
+/* Mode choisi par Auto (#8) : survol = la raison */
+.stats .auto-chip {
+  color: var(--cyan);
+  cursor: help;
+}
 .edit-box {
   width: 100%;
   display: flex;

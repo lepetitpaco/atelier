@@ -13,6 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
+import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
 import { detectAnomalies, median, parseMeminfo, scriptLeak, systemWarnings } from "./watch";
 
@@ -238,4 +239,29 @@ test("chemins liés : conversion, confinement et fichiers sensibles", () => {
 test("web : page anti-robot de DuckDuckGo", () => {
   assert.ok(isDdgChallenge('<div class="anomaly-modal__title">Unfortunately, bots use DuckDuckGo too.</div>'));
   assert.ok(!isDdgChallenge('<a class="result__a" href="https://example.com">Example</a>'));
+});
+
+test("mode Auto : règles, sortie du modèle, pas de descente en gamme", () => {
+  assert.equal(ruleRoute("j'ai cette erreur :\nTraceback (most recent call last):\n  File x.py")?.mode, "code");
+  assert.equal(ruleRoute("corrige ça\n```ts\nconst a = 1\n```")?.mode, "code");
+  assert.equal(ruleRoute("revue de code de tout le projet\n```ts\nx\n```")?.mode, "code_plus");
+  assert.equal(ruleRoute("explique cette fonction", { hasLinks: true })?.mode, "code_plus");
+  assert.equal(ruleRoute("quel est le prix de l'électricité en ce moment ?")?.mode, "web");
+  assert.equal(ruleRoute("météo à Lyon demain")?.mode, "web");
+  const deep = ruleRoute("fais une enquête sur les pompes à chaleur");
+  assert.equal(deep?.mode, "reflechi");
+  assert.ok(deep?.suggest);
+  assert.equal(ruleRoute("merci !")?.mode, "rapide");
+  assert.equal(ruleRoute("Comment marche une pompe à chaleur ?"), null); // au modèle de trancher
+
+  assert.deepEqual(parseRoute('{"mode":"reflechi","raison":"problème de logique"}'), { mode: "reflechi", reason: "problème de logique", by: "modèle" });
+  assert.equal(parseRoute('{"mode":"deep","raison":"x"}'), null); // jamais choisi seul
+  assert.equal(parseRoute("pas du json"), null);
+
+  const modelSays = (mode: "rapide" | "reflechi") => ({ mode, reason: "x", by: "modèle" as const });
+  assert.ok(keepPrevious(modelSays("rapide"), "reflechi")); // ne redescend pas sur un avis du modèle
+  assert.ok(!keepPrevious(modelSays("reflechi"), "rapide")); // monter, oui
+  assert.ok(!keepPrevious({ mode: "rapide", reason: "x", by: "règles" }, "reflechi")); // règle nette : on suit
+  assert.ok(!keepPrevious(modelSays("rapide"), null));
+  assert.deepEqual(ROUTABLE_MODES.length, 6);
 });

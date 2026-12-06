@@ -93,13 +93,13 @@ export const CATALOG: CatalogModel[] = [
 
 export const catalogById = (id: string) => CATALOG.find((m) => m.id === id);
 
-export type ModeId = "rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep";
+export type ModeId = "auto" | "rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep";
 
 export type Mode = {
   id: ModeId;
   label: string;
   hint: string;
-  icon: "zap" | "sparkles" | "brain" | "code" | "cpu" | "globe" | "telescope";
+  icon: "wand" | "zap" | "sparkles" | "brain" | "code" | "cpu" | "globe" | "telescope";
   model: string;
   think: boolean;
   /** Outils web autorisés ; "force" = le modèle doit chercher avant de répondre. */
@@ -108,6 +108,22 @@ export type Mode = {
   maxToolSteps: number;
   /** Ajouté au prompt système pour ce mode. */
   addendum?: string;
+};
+
+/**
+ * Mode Auto (#8) : pas un vrai mode, il choisit pour chaque message l'un des modes ci-dessous
+ * (lib/router.ts). Affiché en tête de liste ; jamais dans les réglages des modèles.
+ */
+export const AUTO_MODE: Mode = {
+  id: "auto",
+  label: "Auto",
+  hint: "Choisit le mode selon le message",
+  icon: "wand",
+  model: "auto",
+  think: false,
+  web: true,
+  temperature: 0.6,
+  maxToolSteps: 6,
 };
 
 export const DEFAULT_MODES: Mode[] = [

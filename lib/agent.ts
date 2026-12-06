@@ -11,6 +11,7 @@ import { chatStream, listLoaded, sameModel, type OllamaMessage, type ToolCall } 
 import { toolSpecs, runTool, parseToolArgs } from "./tools";
 import { searchMemories, formatMemoriesForPrompt } from "./memory";
 import { getMode } from "./modes";
+import type { Mode } from "./catalog";
 import { getProject, projectKnowledge } from "./projects";
 import {
   createConversation,
@@ -26,7 +27,8 @@ import { compactConversation, estimateMessages, estimateTokens, historyFor, summ
 import { afterAnswer } from "./background";
 import { recordUsage } from "./usage";
 import { cancelWarmup } from "./warmup";
-import { addLink, linkedContext, linksFor, refreshStale } from "./linkstore";
+import { addLink, linkedContext, linksFor, listLinks, refreshStale } from "./linkstore";
+import { routeMessage, type Route } from "./router";
 import type { ChatRequest, RunStats, StreamEvent } from "./types";
 
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
@@ -54,10 +56,22 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     yield { type: "error", message: "Conversation introuvable" };
     return;
   }
-  const mode = getMode(req.mode ?? conv?.mode);
+  // Mode Auto (#8) : l'aiguilleur choisit le mode de ce message ; la conversation reste en « auto »
+  const requested = req.mode ?? conv?.mode ?? "polyvalent";
+  let route: Route | null = null;
+  let mode: Mode;
+  if (requested === "auto" && !req.model?.trim()) {
+    const routeText = content || (req.regenerateFrom && conv ? (getMessages(conv.id).find((r) => r.id === req.regenerateFrom)?.content ?? "") : "");
+    const hasLinks =
+      !!req.links?.length ||
+      (conv ? linksFor(conv.id, conv.project_id).length > 0 : !!req.projectId && listLinks({ projectId: req.projectId }).length > 0);
+    route = await routeMessage(routeText, { previousModel: conv?.model, hasLinks });
+    mode = getMode(route.mode);
+  } else mode = getMode(requested);
   const model = req.model?.trim() || mode.model;
-  if (!conv) conv = createConversation({ projectId: req.projectId ?? null, mode: mode.id, model });
-  else if (conv.mode !== mode.id || conv.model !== model) updateConversation(conv.id, { mode: mode.id, model });
+  const storedMode = requested === "auto" ? "auto" : mode.id;
+  if (!conv) conv = createConversation({ projectId: req.projectId ?? null, mode: storedMode, model });
+  else if (conv.mode !== storedMode || conv.model !== model) updateConversation(conv.id, { mode: storedMode, model });
   const convId = conv.id;
   const project = getProject(conv.project_id);
   const webEnabled = req.web === false ? false : mode.web !== false;
@@ -86,6 +100,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   }
   touchConversation(convId);
   yield { type: "start", conversationId: convId, userMessageId, model, mode: mode.id };
+  if (route) yield { type: "status", text: `Auto → ${mode.label} · ${route.reason}` };
 
   // ── Chemins liés envoyés avec le message (nouvelle conversation) ───────
   for (const p of (req.links ?? []).slice(0, 20)) {
@@ -106,7 +121,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   cancelWarmup(model);
 
   const started = Date.now();
-  const stats: RunStats = { model, mode: mode.id, outputTokens: 0 };
+  const stats: RunStats = { model, mode: mode.id, outputTokens: 0, ...(route ? { auto: { reason: route.reason, by: route.by, suggest: route.suggest } } : {}) };
   let lastAnswer = "";
   let lastMessageId: number | null = null;
   // Pour le journal d'utilisation (lib/usage.ts)
@@ -294,6 +309,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       toolErrors: log.toolErrors,
       memoriesUsed: stats.memoriesUsed,
       compacted: log.compacted,
+      route: route ?? undefined,
       question: userText,
       answer: lastAnswer,
     });

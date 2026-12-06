@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brain, Cpu, Download, FolderInput, Menu } from "lucide-react";
-import { DEFAULT_MODES, type Mode } from "@/lib/catalog";
+import { AUTO_MODE, DEFAULT_MODES, type Mode } from "@/lib/catalog";
 import {
   api,
   groupTurns,
@@ -89,7 +89,7 @@ export function Atelier() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [projectId, setProjectId] = usePref<string | null>("atelier.project", null);
-  const [modeId, setModeId] = usePref<string>("atelier.mode", "polyvalent");
+  const [modeId, setModeId] = usePref<string>("atelier.mode", "auto");
   const [web, setWeb] = usePref<boolean>("atelier.web", true);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -117,7 +117,9 @@ export function Atelier() {
   const turns = useMemo(() => groupTurns(rows, summaryUpto), [rows, summaryUpto]);
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const project = projects.find((p) => p.id === projectId) ?? null;
-  const mode = modes.find((m) => m.id === modeId) ?? modes[1];
+  // Auto (#8) en tête : il choisit l'un des vrais modes pour chaque message
+  const allModes = useMemo(() => [AUTO_MODE, ...modes], [modes]);
+  const mode = allModes.find((m) => m.id === modeId) ?? AUTO_MODE;
 
   const refreshList = useCallback(() => {
     api.conversations().then((r) => setConversations(r.conversations)).catch(() => {});
@@ -184,7 +186,7 @@ export function Atelier() {
 
   // Une conversation ouverte reprend son mode et son projet.
   useEffect(() => {
-    if (active?.mode && active.mode !== modeId && modes.some((m) => m.id === active.mode)) setModeId(active.mode);
+    if (active?.mode && active.mode !== modeId && allModes.some((m) => m.id === active.mode)) setModeId(active.mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id]);
 
@@ -207,6 +209,7 @@ export function Atelier() {
   const newConversation = useCallback(() => {
     if (streaming) abortRef.current?.abort();
     clearQueue();
+    setModeId("auto"); // Auto par défaut pour une nouvelle conversation (#8)
     setActiveId(null);
     activeRef.current = null;
     setRows([]);
@@ -230,8 +233,8 @@ export function Atelier() {
       } else if (mod && e.shiftKey && e.code === "KeyO") {
         e.preventDefault();
         newConversation();
-      } else if (mod && /^Digit[1-7]$/.test(e.code)) {
-        const m = modes[Number(e.code.slice(5)) - 1];
+      } else if (mod && /^Digit[1-8]$/.test(e.code)) {
+        const m = allModes[Number(e.code.slice(5)) - 1];
         if (m) {
           e.preventDefault();
           setModeId(m.id);
@@ -240,7 +243,7 @@ export function Atelier() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [newConversation, modes, setModeId]);
+  }, [newConversation, allModes, setModeId]);
 
   // ── Envoi ──────────────────────────────────────────────────────────────
   const run = useCallback(
@@ -294,7 +297,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") ? null : s));
+              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -353,7 +356,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step" && e.type !== "compacted") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") ? null : s));
+              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -553,7 +556,7 @@ export function Atelier() {
           live={live}
           streaming={streaming}
           highlightId={highlightId}
-          modes={modes}
+          modes={allModes}
           modeId={mode.id}
           projectName={project?.name ?? null}
           onMode={setModeId}
@@ -576,7 +579,7 @@ export function Atelier() {
           ref={composer}
           streaming={streaming}
           conversationId={activeId}
-          modes={modes}
+          modes={allModes}
           modeId={mode.id}
           installed={installed}
           catalog={catalog}
