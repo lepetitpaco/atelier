@@ -13,6 +13,7 @@ import {
   type Health,
   type InstalledModel,
   type MessageRow,
+  type ModelsInfo,
   type Part,
   type Project,
 } from "@/lib/client";
@@ -132,6 +133,8 @@ export function Atelier() {
   const refreshProjects = useCallback(() => {
     api.projects().then((r) => setProjects(r.projects)).catch(() => {});
   }, []);
+  // Machine détectée (#24) : accroche de l'accueil, et bandeau « pas de GPU » seulement si une carte NVIDIA est attendue
+  const [hardware, setHardware] = useState<NonNullable<ModelsInfo["profile"]>["hardware"] | null>(null);
   const refreshModels = useCallback(() => {
     api
       .models()
@@ -140,6 +143,7 @@ export function Atelier() {
         setInstalled(r.installed);
         setCatalog(r.catalog);
         setModelsLoaded(r.ollama);
+        setHardware(r.profile?.hardware ?? null);
       })
       .catch(() => {});
   }, []);
@@ -551,7 +555,7 @@ export function Atelier() {
             </span>
           </div>
         )}
-        {health?.ollama && !gpu && (
+        {health?.ollama && !gpu && hardware?.gpu === "nvidia" && (
           <div className="banner banner-error">
             <span>
               {t("app.banner.noGpu")} <code>make gpu</code>.
@@ -574,9 +578,9 @@ export function Atelier() {
         {health?.ollama && installed.length === 0 && (
           <div className="banner banner-info">
             {t("app.banner.noModels")}{" "}
-            <button type="button" className="linklike" onClick={() => setPanel("models")}>
+            <a className="linklike" href="/settings?tab=machine">
               {t("app.banner.installPack")}
-            </button>
+            </a>
           </div>
         )}
 
@@ -594,7 +598,8 @@ export function Atelier() {
           onOpenConversation={openConversation}
           onSuggestion={(s) => composer.current?.fill(s)}
           needsSetup={modelsLoaded && !installed.some((i) => !/embed/i.test(i.name))}
-          onSetup={() => setPanel("models")}
+          onSetup={() => (window.location.href = "/settings?tab=machine")}
+          machine={hardware ? (hardware.gpu === "none" ? null : (hardware.gpuName ?? "").replace(/^NVIDIA (GeForce )?/, "")) : null}
         />
 
         {error && (

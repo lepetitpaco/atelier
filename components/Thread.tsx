@@ -84,6 +84,7 @@ export function Thread({
   onSuggestion,
   needsSetup,
   onSetup,
+  machine,
 }: {
   turns: Turn[];
   live: Part[] | null;
@@ -100,6 +101,8 @@ export function Thread({
   /** Aucun modèle de discussion installé : écran de bienvenue (#18). */
   needsSetup?: boolean;
   onSetup?: () => void;
+  /** Nom court de la carte (ex. « RTX 4070 SUPER ») pour l'accroche ; null = sans. */
+  machine?: string | null;
 }) {
   const { t, tp, lang } = useT();
   const end = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export function Thread({
     return (
       <div className="empty">
         <div className="empty-inner">
-          <div className="empty-kicker">/// {projectName ? t("thread.kickerProject", { name: projectName }) : t("thread.kicker")}</div>
+          <div className="empty-kicker">/// {projectName ? t("thread.kickerProject", { name: projectName }) : (machine ? t("thread.kicker", { machine: machine.toLowerCase() }) : t("thread.kickerBare"))}</div>
           <h1 className="empty-title">
             Atelier<span className="cursor">_</span>
           </h1>
