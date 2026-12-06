@@ -13,7 +13,8 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { cardsFor, chooseProfile } from "./profiles";
+import { DICT, langFromNavigator, translate } from "./i18n";
+import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
@@ -373,9 +374,28 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   // 24 Go : le 26B tient entier → devient le modèle du quotidien
   const big = nv(24, 64);
   assert.equal(big.daily, "gemma4:26b-a4b-it-qat");
-  assert.equal(big.reasoner, undefined); // déjà le quotidien
-  assert.equal(big.modes.reflechi, "gemma4:26b-a4b-it-qat");
+  assert.equal(big.modes.reflechi, "qwen3.8:27b"); // tient entier sur 24 Go
   assert.equal(big.modes.deep, "qwen4:35b-a3b");
+
+  // 16 Go : Gemma 12B au quotidien, gpt-oss pour réfléchir
+  const sixteen = nv(16, 32);
+  assert.equal(sixteen.daily, "gemma4:12b-it-qat");
+  assert.equal(sixteen.modes.reflechi, "gpt-oss:20b");
+
+  // Machine minuscule : toujours au moins un modèle
+  const tiny = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 4 });
+  assert.equal(tiny.daily, "qwen3.5:0.8b");
+  assert.ok(tiny.pack.length >= 2);
+  assert.equal(chooseProfile({ gpu: "apple", vramGb: 8, ramGb: 8 }).daily, "qwen3.5:4b");
+  assert.equal(chooseProfile({ gpu: "none", vramGb: 0, ramGb: 8 }).daily, "qwen3.5:2b"); // PC sans GPU, 8 Go
+
+  // Preset imposé par l'utilisateur
+  const forced = chooseProfile({ gpu: "nvidia", vramGb: 12, ramGb: 40 }, "nvidia-8");
+  assert.equal(forced.preset, "nvidia-8");
+  assert.ok(forced.forced);
+  assert.equal(forced.contextTokens, 16384); // calculé pour une carte de 8 Go
+  assert.equal(forced.hardware.vramGb, 12); // la vraie machine reste affichée
+  assert.equal(presetFor({ gpu: "nvidia", vramGb: 12, ramGb: 40 }).id, "nvidia-12");
 
   // Mac : mémoire unifiée, rien ne déborde
   const mac = (gb: number) => chooseProfile({ gpu: "apple", gpuName: "Apple M3 Pro", vramGb: gb, ramGb: gb });
@@ -391,6 +411,27 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   assert.ok(cpu.notes.some((n) => /CPU/.test(n)));
 
   // Chaque modèle choisi existe dans le catalogue, et chaque palier affiche ses cartes
-  for (const p of [me, eight, big, mac(36), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
+  for (const p of [me, eight, big, sixteen, tiny, mac(16), mac(24), mac(36), mac(64), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
   assert.ok(cardsFor({ gpu: "nvidia", vramGb: 16, ramGb: 32 }).cards.includes("RTX 5080"));
+});
+
+test("presets : chaque modèle cité existe au catalogue et a ses besoins mémoire", () => {
+  for (const p of PRESETS) {
+    for (const ids of Object.values(p.pick)) {
+      for (const id of ids) {
+        assert.ok(NEEDS[id], `${p.id} : besoins mémoire manquants pour ${id}`);
+        assert.ok(CATALOG.some((c) => c.id === id), `${p.id} : ${id} absent du catalogue`);
+      }
+    }
+    assert.ok(p.pick.daily.length > 0, `${p.id} : pas de modèle du quotidien`);
+  }
+});
+
+test("i18n : mêmes clés en français et en anglais, variables remplacées", () => {
+  assert.deepEqual(Object.keys(DICT.en).sort(), Object.keys(DICT.fr).sort());
+  assert.equal(translate("en", "pack.download", { size: 42 }), "Download everything (42 GB)");
+  assert.equal(translate("fr", "pack.download", { size: 42 }), "Tout télécharger (42 Go)");
+  assert.equal(langFromNavigator("fr-FR"), "fr");
+  assert.equal(langFromNavigator("en-US"), "en");
+  assert.equal(langFromNavigator(undefined), "en");
 });

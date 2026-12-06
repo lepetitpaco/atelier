@@ -3,11 +3,13 @@
  * Priorité aux valeurs écrites par `make setup` dans .env (ATELIER_GPU, ATELIER_HW_*) : sur Mac,
  * le container ne voit ni la puce ni la mémoire de la machine (Ollama tourne à côté, #20).
  * Sinon : nvidia-smi pour la VRAM, /proc/meminfo pour la RAM vue du container (limite WSL/Docker).
+ * L'utilisateur peut imposer un autre preset depuis les réglages (settings.profilePreset).
  */
 import { readFile } from "node:fs/promises";
+import { getSetting, setSetting } from "./db";
 import { gpuInfo } from "./ollama";
 import { parseMeminfo } from "./watch";
-import { chooseProfile, type Hardware, type Profile } from "./profiles";
+import { chooseProfile, PRESETS, type Hardware, type Profile } from "./profiles";
 
 const num = (v: string | undefined) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
@@ -29,15 +31,30 @@ export async function detectHardware(): Promise<Hardware> {
   return { gpu: "none", vramGb: 0, ramGb };
 }
 
-const g = globalThis as unknown as { __atelierProfile?: Profile };
+const g = globalThis as unknown as { __atelierProfile?: Profile; __atelierHardware?: Hardware };
 
-/** Profil calculé au démarrage (instrumentation.ts) ; null tant qu'il ne l'est pas. */
+/** Profil en cours (calculé au démarrage) ; null tant qu'il ne l'est pas. */
 export const currentProfile = (): Profile | null => g.__atelierProfile ?? null;
 
+/** Preset imposé dans les réglages (null = celui de la machine). */
+export const forcedPreset = (): string | null => {
+  const id = getSetting<string | null>("profilePreset", null);
+  return id && PRESETS.some((p) => p.id === id) ? id : null;
+};
+
+/** (Re)calcule le profil : matériel détecté une fois, preset imposé éventuel. */
 export async function initProfile(): Promise<Profile> {
-  const p = chooseProfile(await detectHardware());
+  g.__atelierHardware ??= await detectHardware();
+  const p = chooseProfile(g.__atelierHardware, forcedPreset() ?? undefined);
   g.__atelierProfile = p;
-  console.log(`[atelier] profil ${p.tier} (${p.hardware.gpuName ?? p.hardware.gpu}, ${p.hardware.ramGb.toFixed(0)} Go de RAM) : quotidien ${p.daily}` +
+  console.log(`[atelier] profil ${p.tier}${p.forced ? " (imposé)" : ""} (${p.hardware.gpuName ?? p.hardware.gpu}, ${p.hardware.ramGb.toFixed(0)} Go de RAM) : quotidien ${p.daily}` +
     `${p.reasoner ? `, réflexion ${p.reasoner}` : ""}${p.coder ? `, code ${p.coder}` : ""}${p.deep ? `, recherche ${p.deep}` : ""}`);
   return p;
+}
+
+/** Impose un preset (ou revient à celui de la machine avec null), puis recalcule. */
+export async function setPreset(id: string | null): Promise<Profile> {
+  if (id && !PRESETS.some((p) => p.id === id)) throw new Error("Preset inconnu");
+  setSetting("profilePreset", id);
+  return initProfile();
 }

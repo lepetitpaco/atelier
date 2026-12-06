@@ -181,7 +181,7 @@ cmd_pack() {
   if [ ${#models[@]} -eq 0 ]; then
     # Pack du profil matériel de cette machine (lib/profiles.ts)
     local pack
-    pack=$(compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(p=>console.log(p.tier+"|"+p.pack.join(" "))).catch(()=>{})' 2>/dev/null)
+    pack=$(compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(d=>console.log(d.profile.tier+"|"+d.profile.pack.join(" "))).catch(()=>{})' 2>/dev/null)
     if [ -n "$pack" ]; then
       ok "Profil ${pack%%|*} : ${pack#*|}"
       read -ra models <<<"${pack#*|}"
