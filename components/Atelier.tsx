@@ -238,6 +238,8 @@ export function Atelier() {
         if (m) {
           e.preventDefault();
           setModeId(m.id);
+          // Retenu dans la conversation ouverte (#13)
+          if (activeRef.current) api.patchConversation(activeRef.current, { mode: m.id }).catch(() => {});
         }
       } else if (e.key === "Escape") setPanel(null);
     };
@@ -377,6 +379,17 @@ export function Atelier() {
     [loadConversation, refreshList],
   );
   attachRef.current = attach;
+
+  // ── Choix du mode (#13) ─────────────────────────────────────────────────
+  // Enregistré tout de suite dans la conversation ouverte : sinon, la rouvrir reprend l'ancien mode.
+  const chooseMode = useCallback(
+    (id: string) => {
+      setModeId(id);
+      const c = activeRef.current;
+      if (c) api.patchConversation(c, { mode: id }).then(refreshList).catch(() => {});
+    },
+    [setModeId, refreshList],
+  );
 
   // ── File d'attente (#7) ─────────────────────────────────────────────────
   const runRef = useRef(run);
@@ -559,7 +572,7 @@ export function Atelier() {
           modes={allModes}
           modeId={mode.id}
           projectName={project?.name ?? null}
-          onMode={setModeId}
+          onMode={chooseMode}
           onRegenerate={(userId) => run({ content: "", regenerateFrom: userId })}
           onEdit={(userId, content) => run({ content, editMessageId: userId }, { content, replaceFrom: userId })}
           onOpenConversation={openConversation}
@@ -585,7 +598,7 @@ export function Atelier() {
           catalog={catalog}
           web={mode.web === "force" ? true : web}
           status={status}
-          onMode={setModeId}
+          onMode={chooseMode}
           onWeb={setWeb}
           onSend={send}
           onForce={force}

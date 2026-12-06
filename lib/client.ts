@@ -88,7 +88,7 @@ export const api = {
   conversations: () => fetch("/api/conversations").then((r) => json<{ conversations: Conversation[] }>(r)),
   conversation: (id: string) =>
     fetch(`/api/conversations/${id}`).then((r) => json<{ conversation: Conversation; messages: MessageRow[]; context: ContextInfo; running: boolean }>(r)),
-  patchConversation: (id: string, patch: { title?: string; pinned?: boolean; projectId?: string | null }) =>
+  patchConversation: (id: string, patch: { title?: string; pinned?: boolean; projectId?: string | null; mode?: string }) =>
     fetch(`/api/conversations/${id}`, send("PATCH", patch)).then((r) => json<{ conversation: Conversation }>(r)),
   deleteConversation: (id: string) => fetch(`/api/conversations/${id}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
   compact: (id: string) =>
