@@ -177,6 +177,30 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     if (!inMemory) yield { type: "status", text: `Chargement de ${model} en mémoire…` };
     let firstToken = true;
 
+    // Mode Web : la première recherche est faite d'office, la consigne du prompt ne suffit pas (#11).
+    // Enregistrée comme un vrai appel d'outil : le modèle part des résultats et peut chercher encore.
+    if (mode.web === "force" && webEnabled) {
+      const query = userText.replace(/<fichier[\s\S]*?<\/fichier>/g, "").trim().slice(0, 200);
+      if (query) {
+        const args = { query };
+        const call: ToolCall = { function: { name: "web_search", arguments: args } };
+        const saved = insertMessage({ conversationId: convId, role: "assistant", content: "", toolCalls: [call], model });
+        const id = `${saved.id}-0`;
+        yield { type: "tool_call", id, name: "web_search", args };
+        const result = await runTool("web_search", args, { conversationId: convId, projectId: conv.project_id, webEnabled, links });
+        log.tools.push("web_search");
+        if (result.error) log.toolErrors++;
+        insertMessage({
+          conversationId: convId,
+          role: "tool",
+          content: result.content,
+          toolName: "web_search",
+          stats: { summary: result.summary, error: !!result.error, args, data: result.data ?? null },
+        });
+        yield { type: "tool_result", id, name: "web_search", summary: result.summary, error: result.error, data: result.data };
+      }
+    }
+
     for (let step = 0; step <= mode.maxToolSteps; step++) {
       const { messages: hist, summary } = historyFor(convId);
       const system = [baseSystem, summaryBlock(summary)].filter(Boolean).join("\n\n");
