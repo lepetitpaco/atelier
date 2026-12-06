@@ -8,4 +8,6 @@
 - Les tâches de fond (titre, mémoire auto, compactage) utilisent **le modèle déjà chargé** de la conversation, pour éviter un rechargement en VRAM.
 - Logique testable = fonction pure dans `lib/`, testée dans `lib/*.test.ts` (`npm test`).
 - Faux Ollama pour tester sans GPU : `node test/fake-ollama.mjs 11555`.
+- Téléchargements de modèles : `lib/pulls.ts`, gérés côté serveur. Ceux en cours sont notés dans `settings.pendingPulls` et repris au démarrage (`instrumentation.ts`).
+- Le `Makefile` ne fait qu'appeler `scripts/atelier.sh` : la logique va dans le script (sous Windows, make abîme les accents et les guillemets des recettes). Doit marcher dans Git Bash, WSL et Linux.
 - Interface en français. Commits atomiques, sans mention d'IA dans les messages.

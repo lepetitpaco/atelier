@@ -86,6 +86,7 @@ export const api = {
   models: () => fetch("/api/models").then((r) => json<ModelsInfo>(r)),
   deleteModel: (name: string) => fetch(`/api/models?name=${encodeURIComponent(name)}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
   warmup: (model?: string) => fetch("/api/models/warmup", send("POST", { model, wait: true })).then((r) => json<WarmupState>(r)),
+  pulls: () => fetch("/api/models/pull").then((r) => json<{ pulls: { name: string; state: "running" | "done" | "error" }[] }>(r)),
   setMode: (id: string, patch: { model?: string; think?: boolean }) => fetch("/api/modes", send("PUT", { id, ...patch })).then((r) => json<{ modes: Mode[] }>(r)),
   resetModes: () => fetch("/api/modes", send("DELETE")).then((r) => json<{ modes: Mode[] }>(r)),
   memories: (opts: { q?: string; project?: string } = {}) => {

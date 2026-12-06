@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Cpu, Download, ExternalLink, Gauge, HardDrive, Loader2, RotateCcw, Rocket, Trash2, X } from "lucide-react";
 import type { Capability, Mode } from "@/lib/catalog";
 import { api, formatBytes, pullModel, type ModelsInfo } from "@/lib/client";
@@ -35,9 +35,14 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
     return () => clearInterval(t);
   }, [open, load]);
 
+  // Flux de progression déjà ouverts (un seul par modèle)
+  const attached = useRef(new Set<string>());
+
   const pull = useCallback(
     async (name: string) => {
-      setPulls((p) => ({ ...p, [name]: { status: "démarrage…", percent: 0 } }));
+      if (attached.current.has(name)) return;
+      attached.current.add(name);
+      setPulls((p) => ({ ...p, [name]: { status: "démarrage…", percent: p[name]?.percent ?? 0 } }));
       try {
         await pullModel(name, (e) => {
           if (e.type === "progress") setPulls((p) => ({ ...p, [name]: { status: e.status, percent: e.percent ?? p[name]?.percent } }));
@@ -47,11 +52,21 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
       } catch (e) {
         setPulls((p) => ({ ...p, [name]: { status: "erreur", error: (e as Error).message } }));
       }
+      attached.current.delete(name);
       load();
       onChanged();
     },
     [load, onChanged],
   );
+
+  // Téléchargements lancés avant (autre onglet, ou repris après un redémarrage) : on s'y rattache.
+  useEffect(() => {
+    if (!open) return;
+    api
+      .pulls()
+      .then(({ pulls: jobs }) => jobs.filter((j) => j.state === "running").forEach((j) => void pull(j.name)))
+      .catch(() => {});
+  }, [open, pull]);
 
   const pullRecommended = async () => {
     if (!info) return;

@@ -1,31 +1,42 @@
-import { pullModel } from "@/lib/ollama";
-import { body, fail, isModelName, ndjsonResponse } from "../../_lib";
+import { getPull, listPulls, startPull, subscribe, type PullJob } from "@/lib/pulls";
+import { body, fail, isModelName, json, ndjsonResponse } from "../../_lib";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 7200;
 
+/** GET → téléchargements connus du serveur (en cours, terminés ou en erreur depuis le démarrage). */
+export async function GET() {
+  return json({ pulls: listPulls() });
+}
+
 /**
- * POST { name } → flux NDJSON de progression { status, total, completed, percent }.
- * Le téléchargement continue côté Ollama même si l'onglet est fermé ; relancer reprend où il en est.
+ * POST { name } → lance le téléchargement (ou se rattache à celui en cours) et renvoie un flux NDJSON
+ * de progression { type, status, total, completed, percent }. Le téléchargement est géré par le
+ * serveur : fermer l'onglet ne l'arrête pas, et il reprend tout seul après un redémarrage.
  */
 export async function POST(request: Request) {
   const { name } = await body<{ name: string }>(request);
   if (!isModelName(name)) return fail("Nom de modèle invalide");
-  return ndjsonResponse(async (send) => {
-    let lastSent = 0;
-    for await (const p of pullModel(name)) {
-      if (p.error) {
-        send({ type: "error", message: p.error });
-        return;
-      }
-      const percent = p.total ? Math.floor(((p.completed ?? 0) / p.total) * 100) : undefined;
-      const now = Date.now();
-      // Pas plus de ~5 messages par seconde
-      if (now - lastSent > 200 || !p.total || percent === 100) {
-        send({ type: "progress", status: p.status, total: p.total, completed: p.completed, percent });
-        lastSent = now;
-      }
-    }
-    send({ type: "done" });
-  });
+  startPull(name);
+  return ndjsonResponse(
+    (send) =>
+      new Promise<void>((resolve) => {
+        let off = () => {};
+        const finish = () => {
+          off();
+          resolve();
+        };
+        const forward = (j: PullJob) => {
+          if (j.state === "running") send({ type: "progress", status: j.status, total: j.total, completed: j.completed, percent: j.percent });
+          else {
+            send(j.state === "done" ? { type: "done" } : { type: "error", message: j.error });
+            finish();
+          }
+        };
+        off = subscribe(name, forward);
+        request.signal.addEventListener("abort", finish);
+        const current = getPull(name);
+        if (current) forward(current);
+      }),
+  );
 }
