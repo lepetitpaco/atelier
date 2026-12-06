@@ -62,7 +62,17 @@ export type ModelsInfo = {
   contextTokens: number;
   warmup: WarmupState;
   /** Profil matériel (#18) : palier et cartes, modèles choisis. */
-  profile: { tier: string; cards: string[]; hardware: { gpu: string; gpuName?: string; vramGb: number; ramGb: number }; notes: string[]; pack: string[] } | null;
+  profile: {
+    preset: string;
+    tier: string;
+    cards: string[];
+    forced: boolean;
+    hardware: { gpu: "nvidia" | "apple" | "none"; gpuName?: string; vramGb: number; ramGb: number };
+    daily: string;
+    modes: Record<"rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep", string>;
+    notes: string[];
+    pack: string[];
+  } | null;
 };
 export type Health = {
   ok: boolean;

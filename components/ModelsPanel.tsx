@@ -5,6 +5,7 @@ import { Check, Cpu, Download, ExternalLink, Gauge, HardDrive, Loader2, RotateCc
 import type { Capability, Mode } from "@/lib/catalog";
 import { api, formatBytes, pullModel, type ModelsInfo } from "@/lib/client";
 import { MODE_ICONS } from "./icons";
+import { MachineSetup } from "./MachineSetup";
 
 type PullState = { percent?: number; status: string; error?: string; done?: boolean };
 
@@ -68,10 +69,7 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
       .catch(() => {});
   }, [open, pull]);
 
-  const pullRecommended = async () => {
-    if (!info) return;
-    for (const m of info.catalog.filter((c) => c.recommended && !c.installed)) await pull(m.id);
-  };
+
 
   const remove = async (name: string) => {
     if (armed !== name) {
@@ -122,7 +120,6 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
   const gpu = info?.gpu;
   const vramPct = gpu ? Math.round((gpu.vramUsedMb / gpu.vramTotalMb) * 100) : 0;
   const otherInstalled = info ? info.installed.filter((m) => !info.catalog.some((c) => c.id === m.name || `${c.id}:latest` === m.name)) : [];
-  const missingRecommended = info?.catalog.filter((c) => c.recommended && !c.installed) ?? [];
 
   return (
     <aside className={`drawer drawer-wide ${open ? "open" : ""}`} aria-hidden={!open}>
@@ -180,38 +177,20 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                 </div>
               ))}
             </div>
-            {info.profile && (
-              <div className="profile-line small">
-                <b>Profil {info.profile.tier}</b>
-                <span className="muted">
-                  {" "}
-                  · {info.profile.hardware.ramGb.toFixed(0)} Go de RAM pour les modèles
-                  {info.profile.cards.length > 0 && ` · comme ${info.profile.cards.slice(0, 3).join(", ")}${info.profile.cards.length > 3 ? "…" : ""}`}
-                </span>
-                {info.profile.notes.map((n) => (
-                  <div key={n} className="muted">
-                    {n}
-                  </div>
-                ))}
-              </div>
-            )}
           </section>
 
-          {/* ── Pack recommandé ──────────────────────────────── */}
-          {missingRecommended.length > 0 && (
-            <section className="panel panel-cta">
-              <div>
-                <b>Pack recommandé pour cette machine</b>
-                <p className="muted small">
-                  {missingRecommended.map((m) => m.label).join(" · ")} ({missingRecommended.reduce((n, m) => n + m.sizeGb, 0).toFixed(1)} Go à télécharger). Choisi
-                  selon le profil : le modèle du quotidien tient entier en VRAM, les gros modèles débordent en RAM.
-                </p>
-              </div>
-              <button type="button" className="btn btn-primary" onClick={pullRecommended} disabled={missingRecommended.some((m) => pulls[m.id] && !pulls[m.id].done && !pulls[m.id].error)}>
-                <Download size={15} /> Tout installer
-              </button>
-            </section>
-          )}
+          {/* ── Ta machine : profil, réglage, modèles par usage, tout télécharger (#18) ── */}
+          <MachineSetup
+            info={info}
+            pulls={pulls}
+            onPull={async (ids) => {
+              for (const id of ids) await pull(id);
+            }}
+            onChanged={() => {
+              load();
+              onChanged();
+            }}
+          />
 
           {/* ── Modes ───────────────────────────────────────── */}
           <section className="panel">

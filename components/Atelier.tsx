@@ -83,6 +83,8 @@ export function Atelier() {
   const [modes, setModes] = useState<Mode[]>(DEFAULT_MODES);
   const [installed, setInstalled] = useState<InstalledModel[]>([]);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  // Liste des modèles reçue d'un Ollama qui répond (pour l'écran de bienvenue, #18)
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [panel, setPanel] = useState<PanelId>(null);
   const [creatingProject, setCreatingProject] = useState(false);
@@ -134,6 +136,7 @@ export function Atelier() {
         setModes(r.modes);
         setInstalled(r.installed);
         setCatalog(r.catalog);
+        setModelsLoaded(r.ollama);
       })
       .catch(() => {});
   }, []);
@@ -577,6 +580,8 @@ export function Atelier() {
           onEdit={(userId, content) => run({ content, editMessageId: userId }, { content, replaceFrom: userId })}
           onOpenConversation={openConversation}
           onSuggestion={(s) => composer.current?.fill(s)}
+          needsSetup={modelsLoaded && !installed.some((i) => !/embed/i.test(i.name))}
+          onSetup={() => setPanel("models")}
         />
 
         {error && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "./I18n";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, ChevronRight, Copy, FileText, Layers, Pencil, RotateCcw } from "lucide-react";
 import type { Mode } from "@/lib/catalog";
@@ -78,6 +79,8 @@ export function Thread({
   onEdit,
   onOpenConversation,
   onSuggestion,
+  needsSetup,
+  onSetup,
 }: {
   turns: Turn[];
   live: Part[] | null;
@@ -91,7 +94,11 @@ export function Thread({
   onEdit: (userId: number, content: string) => void;
   onOpenConversation: (id: string) => void;
   onSuggestion: (text: string) => void;
+  /** Aucun modèle de discussion installé : écran de bienvenue (#18). */
+  needsSetup?: boolean;
+  onSetup?: () => void;
 }) {
+  const { t } = useT();
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -127,6 +134,15 @@ export function Thread({
             Atelier<span className="cursor">_</span>
           </h1>
           <p className="empty-sub">Code, recherche web, mémoire et historique. Rien ne sort de ta machine.</p>
+          {needsSetup && (
+            <div className="first-run">
+              <b>{t("firstRun.title")}</b>
+              <p>{t("firstRun.body")}</p>
+              <button type="button" className="btn btn-primary" onClick={onSetup}>
+                {t("firstRun.cta")}
+              </button>
+            </div>
+          )}
           <div className="mode-cards">
             {modes.map((m) => {
               const Icon = MODE_ICONS[m.icon];
