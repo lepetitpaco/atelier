@@ -1494,6 +1494,44 @@ button.conv-row {
   border-color: var(--warn);
   color: var(--warn);
 }
+/* File d'attente des messages écrits pendant une réponse */
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px dashed rgba(var(--amber-rgb), 0.45);
+  background: rgba(var(--amber-rgb), 0.04);
+  font-size: 13px;
+}
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.queue-text {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  text-align: left;
+  color: var(--fg);
+  opacity: 0.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queue-text:hover {
+  opacity: 1;
+  background: var(--bg-2);
+}
 .link-input {
   display: flex;
   flex-direction: column;

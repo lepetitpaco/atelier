@@ -40,6 +40,8 @@ export type ChatRequest = {
   editMessageId?: number;
   /** Chemins à lier à la conversation avant de répondre (nouvelle conversation). */
   links?: string[];
+  /** Message issu de la file d'attente (« queued ») ou d'un envoi forcé fusionné (« merged »), pour le journal. */
+  origin?: "queued" | "merged";
 };
 
 export type UiToolEvent = {

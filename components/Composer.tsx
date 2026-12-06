@@ -25,11 +25,20 @@ export const Composer = forwardRef<
     status: string | null;
     onMode: (id: string) => void;
     onWeb: (v: boolean) => void;
+    /** Pendant une réponse, onSend met le message en file d'attente (voir Atelier.tsx). */
     onSend: (text: string, links: string[]) => void;
+    /** Ctrl+Entrée : arrête la réponse et repart avec tout ce qui attend (+ ce texte). */
+    onForce: (text: string, links: string[]) => void;
+    /** Messages en attente, affichés au-dessus du champ. */
+    queue: string[];
+    onUnqueue: (index: number) => void;
     onStop: () => void;
     onOpenModels: () => void;
   }
->(function Composer({ streaming, conversationId, modes, modeId, installed, catalog, web, status, onMode, onWeb, onSend, onStop, onOpenModels }, ref) {
+>(function Composer(
+  { streaming, conversationId, modes, modeId, installed, catalog, web, status, onMode, onWeb, onSend, onForce, queue, onUnqueue, onStop, onOpenModels },
+  ref,
+) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
@@ -84,14 +93,39 @@ export const Composer = forwardRef<
     }
   };
 
-  const submit = () => {
-    if (streaming || (!text.trim() && !files.length)) return;
+  const hasContent = !!text.trim() || files.length > 0;
+
+  /** Texte + pièces jointes, puis remise à zéro du champ. */
+  const take = (): [string, string[]] => {
     const attached = files.map((f) => `\n\n<fichier nom="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</fichier>`).join("");
-    onSend(`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path));
+    const out: [string, string[]] = [`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path)];
     setText("");
     setFiles([]);
     setPending([]);
     setLinking(false);
+    return out;
+  };
+
+  /** Entrée : envoie (ou met en file pendant une réponse). Entrée sur un champ vide avec une file = forcer. */
+  const submit = () => {
+    if (!hasContent) {
+      if (streaming && queue.length) onForce("", []);
+      return;
+    }
+    onSend(...take());
+  };
+
+  /** Ctrl+Entrée : forcer (arrêt de la réponse, tout repart en un seul message). */
+  const force = () => {
+    if (!hasContent && !queue.length) return;
+    onForce(...(hasContent ? take() : (["", []] as [string, string[]])));
+  };
+
+  /** Remet un message de la file dans le champ pour le modifier. */
+  const editQueued = (i: number) => {
+    setText((t) => (t.trim() ? `${queue[i]}\n\n${t}` : queue[i]));
+    onUnqueue(i);
+    requestAnimationFrame(() => area.current?.focus());
   };
 
   if (!mode) return null;
@@ -108,6 +142,30 @@ export const Composer = forwardRef<
       }}
     >
       {status && <div className="composer-status"><span className="pulse-dot" /> {status}</div>}
+      {queue.length > 0 && (
+        <div className="queue" aria-live="polite">
+          <div className="queue-head">
+            <span>
+              {queue.length} message{queue.length > 1 ? "s" : ""} en attente · partira{queue.length > 1 ? "nt" : ""} ensemble à la fin de la réponse
+            </span>
+            {streaming && (
+              <button type="button" className="linklike" onClick={force} title="Arrête la réponse et repart avec tout (Ctrl+Entrée)">
+                Envoyer maintenant
+              </button>
+            )}
+          </div>
+          {queue.map((q, i) => (
+            <div key={i} className="queue-item">
+              <button type="button" className="queue-text" onClick={() => editQueued(i)} title="Modifier">
+                {q.length > 160 ? `${q.slice(0, 160)}…` : q}
+              </button>
+              <button type="button" className="icon-btn" onClick={() => onUnqueue(i)} aria-label="Retirer de la file">
+                <X size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="composer-box">
         {linking && (
           <LinkInput
@@ -144,7 +202,7 @@ export const Composer = forwardRef<
           ref={area}
           value={text}
           rows={1}
-          placeholder={`Message en mode ${mode.label}…`}
+          placeholder={streaming ? "Écris la suite : Entrée = à la fin de la réponse · Ctrl+Entrée = tout de suite" : `Message en mode ${mode.label}…`}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
             if (e.clipboardData.files.length) {
@@ -155,7 +213,8 @@ export const Composer = forwardRef<
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              if (e.ctrlKey || e.metaKey) force();
+              else submit();
             }
           }}
         />
@@ -239,9 +298,16 @@ export const Composer = forwardRef<
           />
           <div className="spacer" />
           {streaming ? (
-            <button type="button" className="send stop" onClick={onStop} aria-label="Arrêter">
-              <Square size={15} fill="currentColor" />
-            </button>
+            <>
+              {hasContent && (
+                <button type="button" className="send" onClick={submit} aria-label="Mettre en file" title="En file : partira à la fin de la réponse (Ctrl+Entrée : tout de suite)">
+                  <ArrowUp size={18} />
+                </button>
+              )}
+              <button type="button" className="send stop" onClick={onStop} aria-label="Arrêter">
+                <Square size={15} fill="currentColor" />
+              </button>
+            </>
           ) : (
             <button type="button" className="send" onClick={submit} disabled={!text.trim() && !files.length} aria-label="Envoyer">
               <ArrowUp size={18} />

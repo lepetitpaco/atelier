@@ -271,7 +271,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     void recordUsage({
       conversationId: convId,
       projectId: conv.project_id,
-      kind: req.regenerateFrom ? "regenerate" : req.editMessageId ? "edit" : "message",
+      kind: req.origin ?? (req.regenerateFrom ? "regenerate" : req.editMessageId ? "edit" : "message"),
       mode: mode.id,
       model,
       modelOverridden: model !== mode.model,

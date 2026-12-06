@@ -96,6 +96,22 @@ export function Atelier() {
   const composer = useRef<ComposerHandle>(null);
   activeRef.current = activeId;
 
+  // File d'attente (#7) : messages écrits pendant une réponse, envoyés ensemble à la fin ;
+  // « forcer » arrête la réponse et ajoute tout au dernier message envoyé.
+  type Queued = { text: string; links: string[] };
+  const [queue, setQueue] = useState<Queued[]>([]);
+  const queueRef = useRef<Queued[]>([]);
+  queueRef.current = queue;
+  const lastUserRef = useRef<{ id: number; content: string } | null>(null);
+  const forceRef = useRef<Queued | null>(null);
+  const rowsRef = useRef<MessageRow[]>([]);
+  rowsRef.current = rows;
+  const clearQueue = () => {
+    setQueue([]);
+    forceRef.current = null;
+    lastUserRef.current = null;
+  };
+
   const turns = useMemo(() => groupTurns(rows, summaryUpto), [rows, summaryUpto]);
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const project = projects.find((p) => p.id === projectId) ?? null;
@@ -171,6 +187,7 @@ export function Atelier() {
   const openConversation = useCallback(
     (id: string, messageId?: number) => {
       if (streaming && id !== activeRef.current) abortRef.current?.abort();
+      if (id !== activeRef.current) clearQueue();
       setActiveId(id);
       activeRef.current = id;
       setLive(null);
@@ -185,6 +202,7 @@ export function Atelier() {
 
   const newConversation = useCallback(() => {
     if (streaming) abortRef.current?.abort();
+    clearQueue();
     setActiveId(null);
     activeRef.current = null;
     setRows([]);
@@ -256,6 +274,7 @@ export function Atelier() {
           { ...req, conversationId: convId ?? undefined, projectId: convId ? undefined : projectId, mode: mode.id, web: mode.web === "force" ? true : web },
           (e) => {
             if (e.type === "start") {
+              if (e.userMessageId) lastUserRef.current = { id: e.userMessageId, content: req.content };
               if (!convId) {
                 convId = e.conversationId;
                 setActiveId(convId);
@@ -301,6 +320,56 @@ export function Atelier() {
     if (activeRef.current) api.stop(activeRef.current);
     abortRef.current?.abort();
   }, []);
+
+  // ── File d'attente (#7) ─────────────────────────────────────────────────
+  const runRef = useRef(run);
+  runRef.current = run;
+
+  const send = useCallback(
+    (text: string, links: string[]) => {
+      if (streaming) setQueue((q) => [...q, { text, links }]);
+      else run({ content: text, links }, { content: text });
+    },
+    [streaming, run],
+  );
+
+  const force = useCallback(
+    (text: string, links: string[]) => {
+      const items = [...queueRef.current, ...(text ? [{ text, links }] : [])];
+      if (!items.length) return;
+      const merged = { text: items.map((i) => i.text).join("\n\n"), links: items.flatMap((i) => i.links) };
+      if (!streaming) {
+        setQueue([]);
+        run({ content: merged.text, links: merged.links, origin: "queued" }, { content: merged.text });
+      } else if (lastUserRef.current) {
+        setQueue([]);
+        forceRef.current = merged;
+        stop();
+      } else setQueue(items); // réponse pas encore partie : on attend qu'elle démarre
+    },
+    [streaming, run, stop],
+  );
+
+  // Fin d'une réponse : message forcé (ajouté au dernier message), sinon la file en un seul message
+  useEffect(() => {
+    if (streaming) return;
+    const forced = forceRef.current;
+    if (forced) {
+      forceRef.current = null;
+      const lu = lastUserRef.current;
+      if (!lu) return;
+      const prev = lu.content || rowsRef.current.find((r) => r.id === lu.id)?.content || "";
+      const content = [prev, forced.text].filter(Boolean).join("\n\n");
+      // Laisse le serveur enregistrer la réponse interrompue avant de la remplacer
+      setTimeout(() => runRef.current({ content, editMessageId: lu.id, links: forced.links, origin: "merged" }, { content, replaceFrom: lu.id }), 700);
+      return;
+    }
+    const q = queueRef.current;
+    if (!q.length) return;
+    setQueue([]);
+    const content = q.map((i) => i.text).join("\n\n");
+    setTimeout(() => runRef.current({ content, links: q.flatMap((i) => i.links), origin: "queued" }, { content }), 300);
+  }, [streaming]);
 
   const compact = useCallback(async (): Promise<string | null> => {
     if (!activeRef.current) return null;
@@ -461,7 +530,10 @@ export function Atelier() {
           status={status}
           onMode={setModeId}
           onWeb={setWeb}
-          onSend={(text, links) => run({ content: text, links }, { content: text })}
+          onSend={send}
+          onForce={force}
+          queue={queue.map((q) => q.text)}
+          onUnqueue={(i) => setQueue((q) => q.filter((_, j) => j !== i))}
           onStop={stop}
           onOpenModels={() => setPanel("models")}
         />

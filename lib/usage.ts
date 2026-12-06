@@ -12,7 +12,7 @@ import { detectAnomalies, median, sampleSystem, scriptLeak, systemWarnings, type
 export type UsageEntry = {
   conversationId: string | null;
   projectId: string | null;
-  kind: "message" | "regenerate" | "edit";
+  kind: "message" | "regenerate" | "edit" | "queued" | "merged";
   mode: string;
   model: string;
   modelOverridden: boolean;
