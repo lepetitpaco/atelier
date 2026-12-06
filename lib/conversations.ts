@@ -1,4 +1,5 @@
 /** Conversations et messages (SQLite). */
+import { NOTED_STUB } from "./workmem";
 import { db, newId, now, parseJson } from "./db";
 import type { OllamaMessage, ToolCall } from "./ollama";
 
@@ -30,19 +31,21 @@ export type MessageRow = {
 };
 
 type RawMessage = Omit<MessageRow, "tool_calls" | "stats"> & { tool_calls: string | null; stats: string | null };
+// Sans `memo` (mémoire de travail, lue à part par lib/workmem.ts)
+const CONV_COLS = `id, project_id, title, mode, model, pinned, summary, summary_upto, created_at, updated_at`;
 const MSG_COLS = `id, conversation_id, role, content, thinking, tool_calls, tool_name, model, status, stats, created_at`;
 const decode = (r: RawMessage): MessageRow => ({ ...r, tool_calls: parseJson<ToolCall[]>(r.tool_calls), stats: parseJson(r.stats) });
 
 export function listConversations(projectId?: string | null): Conversation[] {
   const where = projectId === undefined ? "" : projectId === null ? "WHERE project_id IS NULL" : "WHERE project_id = ?";
   return db()
-    .prepare(`SELECT * FROM conversations ${where} ORDER BY pinned DESC, updated_at DESC LIMIT 2000`)
+    .prepare(`SELECT ${CONV_COLS} FROM conversations ${where} ORDER BY pinned DESC, updated_at DESC LIMIT 2000`)
     .all(...(projectId ? [projectId] : [])) as Conversation[];
 }
 
 export function getConversation(id: string | null | undefined): Conversation | null {
   if (!id) return null;
-  return (db().prepare(`SELECT * FROM conversations WHERE id = ?`).get(id) as Conversation | undefined) ?? null;
+  return (db().prepare(`SELECT ${CONV_COLS} FROM conversations WHERE id = ?`).get(id) as Conversation | undefined) ?? null;
 }
 
 export function createConversation(opts: { projectId?: string | null; mode?: string | null; model?: string | null } = {}): Conversation {
@@ -136,7 +139,8 @@ export function setSummary(conversationId: string, summary: string | null, upto:
 
 export function toOllamaMessages(rows: MessageRow[]): OllamaMessage[] {
   return rows.map((r) => {
-    if (r.role === "tool") return { role: "tool", content: r.content, tool_name: r.tool_name ?? undefined };
+    // Lecture remplacée par sa note de lecture (lib/workmem.ts) : version courte
+    if (r.role === "tool") return { role: "tool", content: r.status === "noted" ? NOTED_STUB : r.content, tool_name: r.tool_name ?? undefined };
     if (r.role === "assistant") return { role: "assistant", content: r.content, ...(r.tool_calls?.length ? { tool_calls: r.tool_calls } : {}) };
     return { role: "user", content: r.content };
   });

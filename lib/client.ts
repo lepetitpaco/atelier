@@ -106,6 +106,7 @@ export const api = {
     fetch("/api/links", send("POST", { path, ...owner })).then((r) => json<{ link: LinkInfo }>(r)),
   syncLink: (id: number) => fetch("/api/links", send("PATCH", { id })).then((r) => json<{ link: LinkInfo }>(r)),
   removeLink: (id: number) => fetch(`/api/links?id=${id}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
+  memo: (id: string) => fetch(`/api/conversations/${id}/memo`).then((r) => json<{ work: string; files: Record<string, string> }>(r)),
   pulls: () => fetch("/api/models/pull").then((r) => json<{ pulls: { name: string; state: "running" | "done" | "error" }[] }>(r)),
   setMode: (id: string, patch: { model?: string; think?: boolean }) => fetch("/api/modes", send("PUT", { id, ...patch })).then((r) => json<{ modes: Mode[] }>(r)),
   resetModes: () => fetch("/api/modes", send("DELETE")).then((r) => json<{ modes: Mode[] }>(r)),

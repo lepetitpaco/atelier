@@ -193,6 +193,10 @@ const MIGRATIONS: string[] = [
   `,
   // v4 — mode Auto : choix de l'aiguilleur (mode, raison, par règles ou par le modèle, durée)
   `ALTER TABLE usage_log ADD COLUMN route TEXT;`,
+  // v5 — mémoire de travail par conversation et notes de lecture (lib/workmem.ts), en JSON
+  `ALTER TABLE conversations ADD COLUMN memo TEXT;
+   ALTER TABLE usage_log ADD COLUMN notes INTEGER;
+   ALTER TABLE usage_log ADD COLUMN notes_ms INTEGER;`,
 ];
 
 function migrate(db: DB) {

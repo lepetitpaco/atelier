@@ -1,16 +1,33 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Layers, Loader2 } from "lucide-react";
+import { Layers, Loader2, NotebookPen } from "lucide-react";
 import type { ContextInfo } from "@/lib/types";
-import { formatTokens } from "@/lib/client";
+import { api, formatTokens } from "@/lib/client";
 
 /** Jauge de contexte façon Claude : part de la fenêtre utilisée + bouton Compacter. */
-export function ContextGauge({ context, disabled, onCompact }: { context: ContextInfo | null; disabled: boolean; onCompact: () => Promise<string | null> }) {
+export function ContextGauge({
+  context,
+  conversationId,
+  disabled,
+  onCompact,
+}: {
+  context: ContextInfo | null;
+  conversationId: string | null;
+  disabled: boolean;
+  onCompact: () => Promise<string | null>;
+}) {
   const [open, setOpen] = useState(false);
+  const [memo, setMemo] = useState<{ work: string; files: Record<string, string> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+
+  // Mémoire de travail (#15) : relue à chaque ouverture
+  useEffect(() => {
+    if (!open || !conversationId) return setMemo(null);
+    api.memo(conversationId).then(setMemo).catch(() => setMemo(null));
+  }, [open, conversationId]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +82,26 @@ export function ContextGauge({ context, disabled, onCompact }: { context: Contex
             {busy ? <Loader2 size={13} className="spin" /> : <Layers size={13} />} Compacter maintenant
           </button>
           {msg && <p className="small muted">{msg}</p>}
+          {memo && (memo.work.trim() || Object.keys(memo.files).length > 0) && (
+            <div className="ctx-memo">
+              <div className="ctx-row">
+                <span>
+                  <NotebookPen size={13} /> Mémoire de travail
+                </span>
+                <span className="muted small">
+                  {Object.keys(memo.files).length} fichier{Object.keys(memo.files).length > 1 ? "s" : ""} noté{Object.keys(memo.files).length > 1 ? "s" : ""}
+                </span>
+              </div>
+              <p className="muted small">Tenue à jour après chaque réponse et envoyée au modèle à chaque message : il garde l&apos;essentiel même quand les vieux messages ne lui sont plus envoyés.</p>
+              {memo.work.trim() && <pre className="ctx-memo-text">{memo.work.trim()}</pre>}
+              {Object.keys(memo.files).length > 0 && (
+                <details>
+                  <summary className="small">Notes de lecture</summary>
+                  <pre className="ctx-memo-text">{Object.entries(memo.files).map(([k, v]) => `### ${k}\n${v}`).join("\n\n")}</pre>
+                </details>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

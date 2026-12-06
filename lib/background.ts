@@ -9,6 +9,7 @@ import { db } from "./db";
 import { chatOnce } from "./ollama";
 import { embedPendingMessages } from "./history";
 import { addMemory, listMemories } from "./memory";
+import { updateWorkMemo } from "./workmem";
 
 const g = globalThis as unknown as { __atelierQueue?: Promise<unknown> };
 
@@ -26,6 +27,8 @@ export function afterAnswer(opts: {
   isFirstExchange: boolean;
 }) {
   enqueue("embeddings", () => embedPendingMessages(opts.conversationId));
+  // Mémoire de travail de la conversation (#15) : après chaque réponse qui a du contenu
+  if (opts.answerText.trim()) enqueue("mémoire de travail", () => updateWorkMemo(opts.conversationId, opts.model, opts.userText, opts.answerText));
   if (opts.isFirstExchange) enqueue("titre", () => generateTitle(opts.conversationId, opts.model, opts.userText, opts.answerText));
   if (config.autoMemory && opts.answerText.trim()) {
     enqueue("mémoire", () => extractMemories(opts.conversationId, opts.projectId, opts.model, opts.userText, opts.answerText));
