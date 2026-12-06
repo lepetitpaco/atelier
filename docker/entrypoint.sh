@@ -30,6 +30,11 @@ else
 fi
 
 # ── 2. Ollama ─────────────────────────────────────────────────────────────────
+# Un arrêt brutal pendant un téléchargement peut laisser des fichiers d'avancement vides
+# (blobs/*-partial-N) : Ollama échoue alors avec « EOF » à la reprise. Sans eux, il
+# retélécharge seulement les morceaux concernés.
+find "${OLLAMA_MODELS:-/root/.ollama/models}/blobs" -name '*-partial-*' -size 0 -delete 2>/dev/null
+
 log "Démarrage d'Ollama…"
 ollama serve > >(tee -a "$OLLAMA_LOG") 2>&1 &
 OLLAMA_PID=$!
