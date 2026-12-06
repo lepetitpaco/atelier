@@ -62,11 +62,13 @@ const ramReserve = (ramGb: number) => Math.min(RAM_RESERVE_GB, ramGb * 0.35);
 /** VRAM minimale pour faire tourner un MoE à cheval GPU + RAM. */
 const MOE_MIN_VRAM_GB = 5;
 
-type Role = "daily" | "reasoner" | "coder" | "deep";
+export type Role = "daily" | "reasoner" | "coder" | "deep";
 
 export type Preset = {
   id: string;
   label: string;
+  /** Nom affiché en anglais (#23). */
+  labelEn: string;
   gpu: Hardware["gpu"];
   /** Bornes [min, max[ en Go : VRAM (NVIDIA), mémoire unifiée (Apple) ou RAM (sans GPU). */
   range: [number, number];
@@ -85,39 +87,39 @@ const DEEP = ["qwen4:35b-a3b", "qwen3.6:35b-a3b-coding", "gemma4:26b-a4b-it-qat"
 
 export const PRESETS: Preset[] = [
   // ── NVIDIA (Windows et Linux) : palier = VRAM ──────────────────────────────
-  { id: "nvidia-6", nominal: 6, label: "NVIDIA 6 Go", gpu: "nvidia", range: [0, 7], examples: ["RTX 2060", "RTX 3050", "RTX 4050 portable", "RTX 3060 portable 6 Go"],
+  { id: "nvidia-6", nominal: 6, label: "NVIDIA 6 Go", labelEn: "NVIDIA 6 GB", gpu: "nvidia", range: [0, 7], examples: ["RTX 2060", "RTX 3050", "RTX 4050 portable", "RTX 3060 portable 6 Go"],
     pick: { daily: ["qwen3.5:4b", ...DAILY_SMALL.slice(2)], reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: ["qwen4:35b-a3b"] } },
-  { id: "nvidia-8", nominal: 8, label: "NVIDIA 8 Go", gpu: "nvidia", range: [7, 9.5], examples: ["RTX 3060 Ti", "RTX 3070", "RTX 4060", "RTX 4060 Ti 8 Go", "RTX 5060", "RTX 5050", "RTX 4070 portable"],
+  { id: "nvidia-8", nominal: 8, label: "NVIDIA 8 Go", labelEn: "NVIDIA 8 GB", gpu: "nvidia", range: [7, 9.5], examples: ["RTX 3060 Ti", "RTX 3070", "RTX 4060", "RTX 4060 Ti 8 Go", "RTX 5060", "RTX 5050", "RTX 4070 portable"],
     pick: { daily: DAILY_SMALL, reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: ["qwen4:35b-a3b"] } },
-  { id: "nvidia-12", nominal: 12, label: "NVIDIA 12 Go", gpu: "nvidia", range: [9.5, 14], examples: ["RTX 3060 12 Go", "RTX 3080", "RTX 3080 Ti", "RTX 4070", "RTX 4070 Super", "RTX 5070", "RTX 4080 portable"],
+  { id: "nvidia-12", nominal: 12, label: "NVIDIA 12 Go", labelEn: "NVIDIA 12 GB", gpu: "nvidia", range: [9.5, 14], examples: ["RTX 3060 12 Go", "RTX 3080", "RTX 3080 Ti", "RTX 4070", "RTX 4070 Super", "RTX 5070", "RTX 4080 portable"],
     pick: { daily: DAILY_SMALL, reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: ["qwen4:35b-a3b"] } },
-  { id: "nvidia-16", nominal: 16, label: "NVIDIA 16 Go", gpu: "nvidia", range: [14, 20], examples: ["RTX 4060 Ti 16 Go", "RTX 4070 Ti Super", "RTX 4080", "RTX 4080 Super", "RTX 5060 Ti 16 Go", "RTX 5070 Ti", "RTX 5080", "RTX 4090 portable"],
+  { id: "nvidia-16", nominal: 16, label: "NVIDIA 16 Go", labelEn: "NVIDIA 16 GB", gpu: "nvidia", range: [14, 20], examples: ["RTX 4060 Ti 16 Go", "RTX 4070 Ti Super", "RTX 4080", "RTX 4080 Super", "RTX 5060 Ti 16 Go", "RTX 5070 Ti", "RTX 5080", "RTX 4090 portable"],
     pick: { daily: ["gemma4:12b-it-qat", ...DAILY_SMALL], reasoner: ["gpt-oss:20b", "gemma4:26b-a4b-it-qat"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: ["qwen4:35b-a3b"] } },
-  { id: "nvidia-24", nominal: 24, label: "NVIDIA 24 Go", gpu: "nvidia", range: [20, 28], examples: ["RTX 3090", "RTX 3090 Ti", "RTX 4090", "RTX 5090 portable"],
+  { id: "nvidia-24", nominal: 24, label: "NVIDIA 24 Go", labelEn: "NVIDIA 24 GB", gpu: "nvidia", range: [20, 28], examples: ["RTX 3090", "RTX 3090 Ti", "RTX 4090", "RTX 5090 portable"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", "gemma4:12b-it-qat", ...DAILY_SMALL], reasoner: BIG_REASON, coder: BIG_CODE, deep: DEEP } },
-  { id: "nvidia-32", nominal: 32, label: "NVIDIA 32 Go et plus", gpu: "nvidia", range: [28, 999], examples: ["RTX 5090"],
+  { id: "nvidia-32", nominal: 32, label: "NVIDIA 32 Go et plus", labelEn: "NVIDIA 32 GB and more", gpu: "nvidia", range: [28, 999], examples: ["RTX 5090"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", ...DAILY_SMALL], reasoner: BIG_REASON, coder: BIG_CODE, deep: DEEP } },
 
   // ── Mac Apple Silicon (M1 à M5, Pro / Max ou non) : palier = mémoire unifiée ──
-  { id: "apple-8", nominal: 8, label: "Mac 8 Go", gpu: "apple", range: [0, 12], examples: ["MacBook Air M1/M2/M3 8 Go"],
+  { id: "apple-8", nominal: 8, label: "Mac 8 Go", labelEn: "Mac 8 GB", gpu: "apple", range: [0, 12], examples: ["MacBook Air M1/M2/M3 8 Go"],
     pick: { daily: ["qwen3.5:4b", "qwen3.5:2b", "qwen3.5:0.8b"], reasoner: [], coder: [], deep: [] } },
-  { id: "apple-16", nominal: 16, label: "Mac 16-18 Go", gpu: "apple", range: [12, 20], examples: ["MacBook Air / Pro M3, M4, M5 16 Go", "MacBook Pro M3 Pro 18 Go"],
+  { id: "apple-16", nominal: 16, label: "Mac 16-18 Go", labelEn: "Mac 16-18 GB", gpu: "apple", range: [12, 20], examples: ["MacBook Air / Pro M3, M4, M5 16 Go", "MacBook Pro M3 Pro 18 Go"],
     pick: { daily: DAILY_SMALL, reasoner: ["gemma4:12b-it-qat"], coder: [], deep: [] } },
-  { id: "apple-24", nominal: 24, label: "Mac 24 Go", gpu: "apple", range: [20, 28], examples: ["MacBook Air / Pro M3, M4, M5 24 Go", "MacBook Pro M4 Pro 24 Go"],
+  { id: "apple-24", nominal: 24, label: "Mac 24 Go", labelEn: "Mac 24 GB", gpu: "apple", range: [20, 28], examples: ["MacBook Air / Pro M3, M4, M5 24 Go", "MacBook Pro M4 Pro 24 Go"],
     pick: { daily: DAILY_SMALL, reasoner: ["gpt-oss:20b", "gemma4:12b-it-qat"], coder: ["devstral-small-2:24b", "gpt-oss:20b"], deep: [] } },
-  { id: "apple-32", nominal: 32, label: "Mac 32-36 Go", gpu: "apple", range: [28, 40], examples: ["MacBook Pro M4/M5 32 Go", "MacBook Pro M3 Max / M4 Max 36 Go"],
+  { id: "apple-32", nominal: 32, label: "Mac 32-36 Go", labelEn: "Mac 32-36 GB", gpu: "apple", range: [28, 40], examples: ["MacBook Pro M4/M5 32 Go", "MacBook Pro M3 Max / M4 Max 36 Go"],
     pick: { daily: DAILY_SMALL, reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "devstral-small-2:24b"], deep: [] } },
-  { id: "apple-48", nominal: 48, label: "Mac 48 Go", gpu: "apple", range: [40, 56], examples: ["MacBook Pro M4 Pro / M5 Pro 48 Go", "M4 Max 48 Go"],
+  { id: "apple-48", nominal: 48, label: "Mac 48 Go", labelEn: "Mac 48 GB", gpu: "apple", range: [40, 56], examples: ["MacBook Pro M4 Pro / M5 Pro 48 Go", "M4 Max 48 Go"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", ...DAILY_SMALL], reasoner: ["qwen3.8:27b", "gemma4:26b-a4b-it-qat"], coder: ["qwen3.6:35b-a3b-coding", "devstral-small-2:24b"], deep: [] } },
-  { id: "apple-64", nominal: 64, label: "Mac 64 Go et plus", gpu: "apple", range: [56, 9999], examples: ["MacBook Pro M3/M4/M5 Max 64-128 Go", "Mac Studio"],
+  { id: "apple-64", nominal: 64, label: "Mac 64 Go et plus", labelEn: "Mac 64 GB and more", gpu: "apple", range: [56, 9999], examples: ["MacBook Pro M3/M4/M5 Max 64-128 Go", "Mac Studio"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", ...DAILY_SMALL], reasoner: ["qwen3.8:27b", "gemma4:26b-a4b-it-qat"], coder: ["qwen3.6:35b-a3b-coding"], deep: DEEP } },
 
   // ── Sans GPU (CPU seul) : palier = RAM ─────────────────────────────────────
-  { id: "cpu-small", nominal: 8, label: "Sans GPU, moins de 16 Go de RAM", gpu: "none", range: [0, 16], examples: ["PC portable sans carte graphique"],
+  { id: "cpu-small", nominal: 8, label: "Sans GPU, moins de 16 Go de RAM", labelEn: "No GPU, less than 16 GB of RAM", gpu: "none", range: [0, 16], examples: ["PC portable sans carte graphique"],
     pick: { daily: ["qwen3.5:2b", "qwen3.5:0.8b"], reasoner: [], coder: [], deep: [] } },
-  { id: "cpu-32", nominal: 32, label: "Sans GPU, 16 à 48 Go de RAM", gpu: "none", range: [16, 48], examples: ["PC de bureau sans carte graphique"],
+  { id: "cpu-32", nominal: 32, label: "Sans GPU, 16 à 48 Go de RAM", labelEn: "No GPU, 16 to 48 GB of RAM", gpu: "none", range: [16, 48], examples: ["PC de bureau sans carte graphique"],
     pick: { daily: ["qwen3.5:4b", "qwen3.5:2b"], reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: [] } },
-  { id: "cpu-64", nominal: 64, label: "Sans GPU, 48 Go de RAM et plus", gpu: "none", range: [48, 99999], examples: ["Serveur, station de travail"],
+  { id: "cpu-64", nominal: 64, label: "Sans GPU, 48 Go de RAM et plus", labelEn: "No GPU, 48 GB of RAM and more", gpu: "none", range: [48, 99999], examples: ["Serveur, station de travail"],
     pick: { daily: ["qwen3.5:4b", "qwen3.5:2b"], reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding"], deep: ["qwen4:35b-a3b"] } },
 ];
 
@@ -174,8 +176,9 @@ export function fitFor(hw: Hardware, id: string, fallbackGb?: number, fallbackMo
 
 export type Profile = {
   preset: string;
-  /** Palier affiché (ex. « NVIDIA 12 Go »). */
+  /** Palier affiché (ex. « NVIDIA 12 Go »), et en anglais. */
   tier: string;
+  tierEn: string;
   /** Exemples de machines du palier. */
   cards: string[];
   hardware: Hardware;
@@ -190,8 +193,11 @@ export type Profile = {
   modes: Record<Exclude<ModeId, "auto">, string>;
   /** Pack à télécharger : un modèle par rôle + embeddings. */
   pack: string[];
-  notes: string[];
+  /** Remarques à afficher, en clés traduites par l'interface (lib/i18n.ts, « note.* »). */
+  notes: ProfileNote[];
 };
+
+export type ProfileNote = { key: "ctx16k" | "tiny" | "cpu" | "forcedOther" | "noDeep"; vars?: Record<string, string | number> };
 
 /** Choisit les modèles d'une machine (preset du palier, ou preset imposé). Pure, testée. */
 export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
@@ -203,7 +209,7 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
       : { gpu: forcedP.gpu, gpuName: real.gpuName, vramGb: forcedP.nominal, ramGb: forcedP.gpu === "apple" ? forcedP.nominal : real.ramGb }
     : real;
   const preset = forcedP ?? presetFor(hw);
-  const notes: string[] = [];
+  const notes: ProfileNote[] = [];
   let contextTokens: 16384 | 32768 = 32768;
 
   // Quotidien : chaque candidat dans l'ordre, à 32k puis à 16k (un 9B à 16k vaut mieux qu'un 4B à 32k) ;
@@ -219,23 +225,23 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
     if (need.gb16k && fitsWhole(hw, need.gb16k)) {
       daily = id;
       contextTokens = 16384;
-      notes.push(`Contexte réduit à 16k jetons pour que ${id} tienne entier.`);
+      notes.push({ key: "ctx16k", vars: { model: id } });
       break;
     }
   }
   if (!daily) {
     daily = "qwen3.5:0.8b";
     contextTokens = 16384;
-    notes.push("Très peu de mémoire : seul le plus petit modèle tient, réponses simples uniquement.");
+    notes.push({ key: "tiny" });
   }
-  if (hw.gpu === "none") notes.push("Pas de GPU : tout tourne sur le CPU, les réponses sont plus lentes (les modèles MoE restent les plus rapides).");
-  if (forcedP && forcedP.gpu !== real.gpu) notes.push(`Preset « ${forcedP.label} » imposé sur une machine ${real.gpu === "nvidia" ? "NVIDIA" : real.gpu === "apple" ? "Mac" : "sans GPU"} : vérifie que les modèles tiennent.`);
+  if (hw.gpu === "none") notes.push({ key: "cpu" });
+  if (forcedP && forcedP.gpu !== real.gpu) notes.push({ key: "forcedOther", vars: { preset: forcedP.id } });
 
   const pick = (role: Exclude<Role, "daily">) => preset.pick[role].find((id) => id !== daily && fitsBig(hw, id));
   const reasoner = pick("reasoner");
   const coder = pick("coder");
   const deep = pick("deep");
-  if (!deep && hw.gpu === "nvidia" && preset.pick.deep.length) notes.push("Recherche approfondie sans qwen4 : il faut ~40 Go de RAM accessible (Windows : voir .wslconfig).");
+  if (!deep && hw.gpu === "nvidia" && preset.pick.deep.length) notes.push({ key: "noDeep" });
 
   const modes: Profile["modes"] = {
     rapide: daily,
@@ -250,6 +256,7 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
   return {
     preset: preset.id,
     tier: preset.label,
+    tierEn: preset.labelEn,
     cards: preset.examples,
     hardware: real,
     forced: !!forcedP,
@@ -268,4 +275,24 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
 export function cardsFor(hw: Hardware): { tier: string; cards: string[] } {
   const p = presetFor(hw);
   return { tier: p.label, cards: p.examples };
+}
+
+/**
+ * Les rôles regroupés par modèle, dans l'ordre (quotidien d'abord) : un modèle qui sert trois rôles
+ * n'apparaît qu'une fois à l'écran (« Gemma 4 12B : réfléchir, gros code, recherches »). Pure, testée.
+ */
+export function rolesByModel(p: Pick<Profile, "daily" | "modes">): { id: string; roles: Role[] }[] {
+  const order: [Role, string][] = [
+    ["daily", p.daily],
+    ["reasoner", p.modes.reflechi],
+    ["coder", p.modes.code_plus],
+    ["deep", p.modes.deep],
+  ];
+  const out: { id: string; roles: Role[] }[] = [];
+  for (const [role, id] of order) {
+    const found = out.find((o) => o.id === id);
+    if (found) found.roles.push(role);
+    else out.push({ id, roles: [role] });
+  }
+  return out;
 }

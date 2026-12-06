@@ -14,7 +14,7 @@ import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
 import { asLang, DICT, isTransientStatus, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
-import { cardsFor, chooseProfile, fitFor, presetFor, PRESETS, NEEDS } from "./profiles";
+import { cardsFor, chooseProfile, fitFor, presetFor, PRESETS, NEEDS, rolesByModel } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
@@ -365,7 +365,7 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   // Même carte, WSL laissé à 16 Go : pas de qwen4, et on le dit
   const lowRam = nv(12, 16);
   assert.equal(lowRam.deep, undefined);
-  assert.ok(lowRam.notes.some((n) => /wslconfig/.test(n)));
+  assert.ok(lowRam.notes.some((n) => n.key === "noDeep"));
 
   // 8 Go : 9B avec contexte réduit
   const eight = nv(8, 32);
@@ -412,7 +412,7 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   // Sans GPU : petit modèle, et on prévient
   const cpu = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 32 });
   assert.equal(cpu.daily, "qwen3.5:4b");
-  assert.ok(cpu.notes.some((n) => /CPU/.test(n)));
+  assert.ok(cpu.notes.some((n) => n.key === "cpu"));
 
   // Chaque modèle choisi existe dans le catalogue, et chaque palier affiche ses cartes
   for (const p of [me, eight, big, sixteen, tiny, mac(16), mac(24), mac(36), mac(64), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
@@ -499,4 +499,18 @@ test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one 
   assert.equal(translatePlural("en", "common.files", 0), "0 files");
   assert.equal(translatePlural("en", "common.files", 1), "1 file");
   assert.equal(translatePlural("en", "thread.memories", 2), "2 memories");
+});
+
+test("rolesByModel : un modèle qui sert plusieurs rôles n'apparaît qu'une fois", () => {
+  const me = chooseProfile({ gpu: "nvidia", vramGb: 12, ramGb: 40 });
+  assert.deepEqual(rolesByModel(me).map((r) => r.roles.length), [1, 1, 1, 1]); // 4 modèles distincts
+  const mac16 = chooseProfile({ gpu: "apple", vramGb: 16, ramGb: 16 });
+  assert.deepEqual(rolesByModel(mac16), [
+    { id: "qwen3.5:9b", roles: ["daily"] },
+    { id: "gemma4:12b-it-qat", roles: ["reasoner", "coder", "deep"] },
+  ]);
+  const tiny = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 4 });
+  assert.deepEqual(rolesByModel(tiny), [{ id: "qwen3.5:0.8b", roles: ["daily", "reasoner", "coder", "deep"] }]);
+  // Chaque preset a son nom anglais, sans « Go »
+  for (const p of PRESETS) assert.ok(p.labelEn && !/ Go\b|Sans/.test(p.labelEn), p.id);
 });

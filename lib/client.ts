@@ -49,7 +49,10 @@ export type LinkInfo = {
 export type GpuInfo = { name: string; vramTotalMb: number; vramUsedMb: number; utilization: number; temperature: number; driver: string };
 export type LoadedModel = { name: string; size: number; sizeVram: number; gpuPercent: number; contextLength?: number };
 export type InstalledModel = { name: string; size: number; parameterSize?: string; quantization?: string; family?: string };
-export type CatalogEntry = CatalogModel & { installed: boolean; fit: "gpu" | "hybrid" };
+export type MachineFit = "whole" | "spill" | "slow" | "too-big";
+export type CatalogEntry = CatalogModel & { installed: boolean; fit: "gpu" | "hybrid"; machineFit: MachineFit | null };
+export type ProfileNote = { key: "ctx16k" | "tiny" | "cpu" | "forcedOther" | "noDeep"; vars?: Record<string, string | number> };
+export type PresetInfo = { id: string; label: string; labelEn: string; gpu: "nvidia" | "apple" | "none"; examples: string[] };
 export type WarmupState = { state: "idle" | "loading" | "ready" | "missing" | "error" | "cancelled"; model: string; gpuPercent?: number; error?: string };
 export type ModelsInfo = {
   ollama: boolean;
@@ -66,12 +69,13 @@ export type ModelsInfo = {
   profile: {
     preset: string;
     tier: string;
+    tierEn: string;
     cards: string[];
     forced: boolean;
     hardware: { gpu: "nvidia" | "apple" | "none"; gpuName?: string; vramGb: number; ramGb: number };
     daily: string;
     modes: Record<"rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep", string>;
-    notes: string[];
+    notes: ProfileNote[];
     pack: string[];
   } | null;
 };
