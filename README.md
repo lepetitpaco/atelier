@@ -107,15 +107,27 @@ Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Do
 - **modèle du quotidien** : le meilleur qui tient **entier** en VRAM avec 32k de contexte et les embeddings. Il sert Rapide, Polyvalent, Code, Web, l'éclaireur et l'aiguillage d'Auto ;
 - **gros modèles** (MoE, qui peuvent déborder en RAM) : un pour le raisonnement, un pour le code, un pour la recherche approfondie, seulement si la machine les porte.
 
-| Palier | Cartes | Quotidien | Gros modèles |
-|---|---|---|---|
-| 6 Go | RTX 2060, 3050 | `qwen3.5:4b` | Code+ / Réfléchi si ≥ 32 Go de RAM |
-| 8 Go | RTX 3060 Ti, 3070, 4060, 5060 | `qwen3.5:9b` (contexte 16k) | idem |
-| 12 Go | RTX 3060 12 Go, 3080, 4070, 4070 Super, 5070 | `qwen3.5:9b` | 26B (Réfléchi), Code+, qwen4 si ~40 Go de RAM |
-| 16 Go | RTX 4060 Ti 16 Go, 4070 Ti Super, 4080, 5060 Ti, 5070 Ti, 5080 | `qwen3.5:9b` | idem, plus rapides |
-| 24 Go et plus | RTX 3090, 4090, 5090 | `gemma4:26b` (entier en VRAM) | Code+, qwen4 |
-| Mac Apple Silicon | selon la mémoire unifiée (~70 % pour le GPU) | `qwen3.5:9b` | 26B dès 32 Go, Code+ dès 36 Go, qwen4 dès 64 Go |
-| Sans GPU | — | `qwen3.5:4b` (lent) | — |
+| Réglage | Exemples | Quotidien | Réfléchir | Code (gros) | Recherches longues |
+|---|---|---|---|---|---|
+| NVIDIA 6 Go | RTX 2060, 3050, 4050 portable | Qwen 3.5 4B | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
+| NVIDIA 8 Go | RTX 3060 Ti, 3070, 4060, 5060 | Qwen 3.5 9B (16k) | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
+| NVIDIA 12 Go | RTX 3060 12 Go, 3080, 4070 (Super), 5070 | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4* |
+| NVIDIA 16 Go | RTX 4060 Ti 16 Go, 4070 Ti Super, 4080, 5070 Ti, 5080 | Gemma 4 12B | gpt-oss 20B | Qwen 3.6 Coding | Qwen 4* |
+| NVIDIA 24 Go | RTX 3090, 4090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| NVIDIA 32 Go | RTX 5090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| Mac 8 Go | MacBook Air M1–M3 | Qwen 3.5 4B | — | — | — |
+| Mac 16–18 Go | M3/M4/M5, M3 Pro 18 Go | Qwen 3.5 9B | Gemma 4 12B | — | — |
+| Mac 24 Go | M3/M4/M5, M4 Pro 24 Go | Qwen 3.5 9B | gpt-oss 20B | Devstral Small 2 | — |
+| Mac 32–36 Go | M4/M5 32 Go, M3/M4 Max 36 Go | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | — |
+| Mac 48 Go | M4 Pro / M5 Pro 48 Go | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | — |
+| Mac 64 Go+ | M3/M4/M5 Max, Mac Studio | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| Sans GPU < 16 Go | portable | Qwen 3.5 2B | — | — | — |
+| Sans GPU 16–48 Go | bureau | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | — |
+| Sans GPU 48 Go+ | serveur | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4 |
+
+\* seulement si la RAM suffit (le modèle déborde de la carte graphique vers la RAM ; Qwen 4 demande ~40 Go). Un mode sans gros modèle utilise le modèle du quotidien. Il y a toujours au moins un modèle (repli : Qwen 3.5 0.8B).
+
+Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans les réglages (puce GPU), on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier.
 
 Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pack recommandé** à télécharger en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
 
