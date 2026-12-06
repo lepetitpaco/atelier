@@ -1,0 +1,147 @@
+/** Tests des fonctions pures : `npm test` (node:test via tsx). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cosine, fromBlob, toBlob, topK } from "./vector";
+import { ftsQuery, rrfMerge, snippet } from "./history";
+import { chunkText } from "./projects";
+import { pickCompactionCut, trimHistory } from "./context";
+import { cleanTitle, parseFacts } from "./background";
+import { parseToolArgs } from "./tools";
+import { decodeDdgHref, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
+import { withTaskPrefix } from "./embeddings";
+import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
+import { parseNvidiaSmi, sameModel } from "./ollama";
+import { dateBucket, groupTurns, type MessageRow } from "./client";
+
+test("vecteurs : aller-retour BLOB et cosinus", () => {
+  const v = [0.1, -0.5, 2];
+  const back = fromBlob(toBlob(v));
+  assert.ok(back);
+  assert.ok(Math.abs(back![2] - 2) < 1e-6);
+  assert.ok(Math.abs(cosine([1, 0], [1, 0]) - 1) < 1e-9);
+  assert.equal(cosine([1, 0], [0, 1]), 0);
+  assert.equal(toBlob([]), null);
+  const rows = [
+    { id: 1, embedding: toBlob([1, 0]) },
+    { id: 2, embedding: toBlob([0, 1]) },
+    { id: 3, embedding: null },
+  ];
+  const top = topK(rows, [1, 0.1], 5, 0.5);
+  assert.deepEqual(top.map((r) => r.id), [1]);
+});
+
+test("recherche : fusion RRF, requête FTS sûre, extrait", () => {
+  const merged = rrfMerge([[{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 3 }]], (x) => x.id);
+  assert.equal(merged[0].id, 2);
+  assert.equal(ftsQuery('next.js "app" (router)'), '"next.js" "app" "router"*');
+  assert.equal(ftsQuery("a"), null);
+  const s = snippet("x ".repeat(200) + "Le Homelab tourne sur Ganymède " + "y ".repeat(200), "homelab");
+  assert.match(s, /Homelab/);
+  assert.ok(s.startsWith("…") && s.endsWith("…"));
+});
+
+test("projets : découpage en morceaux", () => {
+  assert.deepEqual(chunkText(""), []);
+  assert.equal(chunkText("court").length, 1);
+  const long = Array.from({ length: 40 }, (_, i) => `Paragraphe ${i} `.repeat(10)).join("\n\n");
+  const chunks = chunkText(long, 500, 50);
+  assert.ok(chunks.length > 5);
+  assert.ok(chunks.every((c) => c.length <= 600));
+});
+
+test("contexte : coupe de compactage et budget", () => {
+  const rows = ["user", "assistant", "user", "assistant", "tool", "assistant", "user", "assistant", "user", "assistant"].map((role) => ({ role })) as Pick<MessageRow, "role">[];
+  const cut = pickCompactionCut(rows, 4);
+  assert.equal(rows[cut].role, "user");
+  assert.ok(cut > 0);
+  assert.equal(pickCompactionCut(rows.slice(0, 3), 6), -1);
+  const msgs = [
+    { role: "tool" as const, content: "x" },
+    { role: "user" as const, content: "a".repeat(400) },
+    { role: "assistant" as const, content: "b".repeat(400) },
+  ];
+  const kept = trimHistory(msgs, 10_000);
+  assert.equal(kept[0].role, "user");
+  assert.equal(trimHistory(msgs, 150).length, 1);
+});
+
+test("tâches de fond : titre et faits", () => {
+  assert.equal(cleanTitle('Titre : « Refacto des notes ».'), "Refacto des notes");
+  assert.equal(cleanTitle("<think>hmm</think>\n\nClosures JS"), "Closures JS");
+  assert.deepEqual(parseFacts('{"facts":[{"fact":"L\'utilisateur code en Go.","scope":"project"},"court"]}'), [
+    { fact: "L'utilisateur code en Go.", scope: "project" },
+  ]);
+  assert.deepEqual(parseFacts("pas du json"), []);
+});
+
+test("outils : arguments objet ou chaîne", () => {
+  assert.deepEqual(parseToolArgs({ q: 1 }), { q: 1 });
+  assert.deepEqual(parseToolArgs('{"q":"x"}'), { q: "x" });
+  assert.deepEqual(parseToolArgs("[1]"), {});
+  assert.deepEqual(parseToolArgs("oops"), {});
+});
+
+test("web : liens DuckDuckGo, pages html/lite, IP privées", () => {
+  assert.equal(decodeDdgHref("//duckduckgo.com/l/?uddg=https%3A%2F%2Fnextjs.org%2Fblog&rut=x"), "https://nextjs.org/blog");
+  assert.equal(decodeDdgHref("https://duckduckgo.com/y.js?ad=1"), null);
+  const html = `<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.com">A titre</a><a class="result__snippet">Extrait A</a></div>
+    <div class="result result--ad"><a class="result__a" href="https://pub.com">Pub</a></div>`;
+  assert.deepEqual(parseDdgHtml(html), [{ title: "A titre", url: "https://a.com", snippet: "Extrait A" }]);
+  const lite = `<table><tr><td><a class="result-link" href="https://b.com/x">B</a></td></tr><tr><td class="result-snippet">Extrait B</td></tr></table>`;
+  assert.deepEqual(parseDdgLite(lite), [{ title: "B", url: "https://b.com/x", snippet: "Extrait B" }]);
+  for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.1.10", "172.20.0.2", "169.254.1.1", "::1", "fd00::1", "::ffff:127.0.0.1"]) assert.ok(isPrivateAddress(ip), ip);
+  for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700::1111"]) assert.ok(!isPrivateAddress(ip), ip);
+});
+
+test("embeddings : préfixes de tâche", () => {
+  assert.equal(withTaskPrefix("x", "query", "embeddinggemma"), "task: search result | query: x");
+  assert.equal(withTaskPrefix("x", "document", "embeddinggemma"), "title: none | text: x");
+  assert.equal(withTaskPrefix("x", "query", "nomic-embed-text"), "search_query: x");
+  assert.equal(withTaskPrefix("x", "query", "bge-m3"), "x");
+});
+
+test("catalogue : ajustement à la VRAM d'une 4070 Super", () => {
+  const vram = 12282 / 1024;
+  const fit = (id: string) => {
+    const m = CATALOG.find((c) => c.id === id)!;
+    return fitsInVram(m.sizeGb, vram, kvCacheGb(m, 32768));
+  };
+  assert.equal(fit("qwen3.5:9b"), "gpu");
+  assert.equal(fit("qwen3.5:4b"), "gpu");
+  assert.equal(fit("gemma4:12b-it-qat"), "gpu");
+  assert.equal(fit("qwen3.6:35b-a3b-coding"), "hybrid");
+  assert.equal(fit("qwen4:35b-a3b"), "hybrid");
+  // chaque mode pointe vers un modèle du catalogue
+  for (const m of DEFAULT_MODES) assert.ok(CATALOG.some((c) => c.id === m.model), m.id);
+});
+
+test("ollama : noms de modèles et nvidia-smi", () => {
+  assert.ok(sameModel("embeddinggemma", "embeddinggemma:latest"));
+  assert.ok(!sameModel("qwen3.5:9b", "qwen3.5:4b"));
+  assert.deepEqual(parseNvidiaSmi("NVIDIA GeForce RTX 4070 SUPER, 12282, 8120, 34, 52, 591.44\n"), {
+    name: "NVIDIA GeForce RTX 4070 SUPER",
+    vramTotalMb: 12282,
+    vramUsedMb: 8120,
+    utilization: 34,
+    temperature: 52,
+    driver: "591.44",
+  });
+  assert.equal(parseNvidiaSmi(""), null);
+});
+
+test("interface : regroupement des messages et dates", () => {
+  const row = (id: number, role: MessageRow["role"], content = "", extra: Partial<MessageRow> = {}): MessageRow => ({
+    id, conversation_id: "c", role, content, thinking: null, tool_calls: null, tool_name: null, model: "m", status: "done", stats: null, created_at: "", ...extra,
+  });
+  const turns = groupTurns(
+    [row(1, "user", "q1"), row(2, "assistant", "r1"), row(3, "user", "q2"), row(4, "assistant", "", { tool_calls: [{ function: { name: "web_search", arguments: {} } }] }), row(5, "tool", "res", { tool_name: "web_search" }), row(6, "assistant", "r2")],
+    2,
+  );
+  assert.deepEqual(turns.map((t) => t.kind), ["user", "assistant", "compacted", "user", "assistant"]);
+  const last = turns[4];
+  assert.ok(last.kind === "assistant" && last.parts.map((p) => p.type).join() === "tool,text");
+  const now = new Date("2026-12-06T12:00:00");
+  assert.equal(dateBucket("2026-12-06T08:00:00", now), "Aujourd'hui");
+  assert.equal(dateBucket("2026-12-05T08:00:00", now), "Hier");
+  assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
+});
