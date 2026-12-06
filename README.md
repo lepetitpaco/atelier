@@ -11,6 +11,7 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
   - mémoire.
 - **Mémoire long terme** stockée dans la base : faits durables, globaux ou par projet, retrouvés par le sens à chaque message. Elle ne dépend pas du modèle utilisé.
 - **Projets** (façon Claude Projects) : instructions personnalisées, fichiers de référence, mémoire propre et conversations regroupées.
+- **Dossiers et fichiers liés** : donne un chemin de ta machine à une conversation ou à un projet. Il est lu sur place, jamais copié ni modifié ; le modèle peut lister, lire et chercher dedans.
 - **Contexte et compactage** : une jauge montre la part de la fenêtre utilisée. Au-delà de 75 %, les anciens messages sont résumés en base. Ils restent visibles à l'écran, mais le modèle ne voit plus que le résumé et la suite.
 - **Recherche dans tout l'historique**, plein texte et par le sens à la fois.
 - **Gestionnaire de modèles** intégré :
@@ -119,8 +120,26 @@ Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la
 | `AUTO_COMPACT_PERCENT` | `75` | Seuil de compactage automatique |
 | `OLLAMA_KEEP_ALIVE` | `60m` | Durée pendant laquelle un modèle reste en VRAM |
 | `AUTO_MEMORY` | `true` | Extraction automatique des faits durables |
+| `ATELIER_MOUNTS` | *(vide)* | Disques accessibles aux chemins liés, séparés par `;` (ex. `C:\;F:\`), montés en lecture seule |
 
 Le prompt système de base est dans `config/system.md`. Il est monté en lecture seule et relu à chaque message : tu peux le modifier puis lancer `make restart`.
+
+## Dossiers et fichiers liés
+
+Pour qu'Atelier lise un dossier de code ou de notes sans rien téléverser :
+
+1. Dans `.env`, liste les disques qu'il peut atteindre : `ATELIER_MOUNTS=C:\;F:\`, puis `make up`. Ils sont montés **en lecture seule** sous `/host` (`F:\dev` → `/host/f/dev`). Docker fixe les montages au démarrage du container : monter des disques entiers évite de redémarrer à chaque nouveau chemin.
+2. Dans une conversation : bouton 🔗 à côté du trombone, colle un chemin (`F:\dev\monprojet`). Dans un projet : section « Dossiers et fichiers liés » du panneau, valable pour toutes ses conversations.
+
+Le modèle reçoit alors trois outils, `list_files`, `read_file` (numéros de ligne) et `search_files`, ainsi que les passages pertinents pour chaque message. Les dossiers liés sont indexés en fond ; seuls les fichiers modifiés sont relus.
+
+Garde-fous :
+- le modèle ne lit **que ce qui est lié**, jamais le reste des disques montés (liens symboliques et `..` vérifiés) ;
+- les emplacements sensibles sont **toujours refusés**, même dans un dossier lié : `.ssh`, `.gnupg`, `.aws`, `AppData`, `.git`, `.env` (sauf `.env.example`), clés (`*.pem`, `id_rsa`…), `.npmrc`, `.netrc`… Le modèle a aussi le web : une page piégée pourrait lui demander de lire une clé puis de l'envoyer dans une recherche ;
+- ignorés : `node_modules`, `.git`, `dist`, `build`, binaires, fichiers de plus d'1 Mo, et ce que liste le `.gitignore` du dossier lié ;
+- pas de disque entier : il faut au moins un dossier (`F:\dev`, pas `F:\`).
+
+Les lecteurs virtuels (Google Drive) apparaissent vides dans Docker.
 
 ## Raccourcis
 
@@ -148,3 +167,4 @@ OLLAMA_URL=http://127.0.0.1:11555 ATELIER_DATA_DIR=.data npm run dev
 - Tout écoute sur `127.0.0.1` seulement.
 - `fetch_url` refuse les adresses privées et locales (anti-SSRF, redirections revérifiées).
 - Les données ne quittent la machine que pour les recherches web que le modèle décide de faire.
+- Les disques liés sont montés en lecture seule ; le modèle ne lit que les chemins liés, jamais les fichiers sensibles (voir « Dossiers et fichiers liés »).
