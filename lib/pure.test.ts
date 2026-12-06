@@ -243,9 +243,19 @@ test("chemins liés : conversion, confinement et fichiers sensibles", () => {
   assert.equal(toContainerPath("F:\\"), null); // racine d'un disque : refusée (trop large)
   assert.equal(toContainerPath("F:\\dev\\..\\Windows"), null);
   assert.equal(toContainerPath("dev\\x"), null);
-  assert.equal(toContainerPath("/etc/passwd"), null);
+  assert.equal(toContainerPath("/etc"), null); // un seul niveau : trop large
   assert.equal(toContainerPath("/host/../etc"), null);
   assert.equal(toHostPath("/host/f/dev/homedash"), "F:\\dev\\homedash");
+  // Linux et macOS (#19)
+  assert.equal(toContainerPath("/home/pote/projets"), "/host/home/pote/projets");
+  assert.equal(toContainerPath("/Users/paco/dev/"), "/host/Users/paco/dev");
+  assert.equal(toContainerPath("/home"), null);
+  assert.equal(toContainerPath("/home/pote/../root"), null);
+  assert.equal(toHostPath("/host/home/pote/projets", "linux"), "/home/pote/projets");
+  assert.equal(toHostPath("/host/Users/paco/dev", "macos"), "/Users/paco/dev");
+  assert.ok(isSensitive("/host/Users/paco/Library/Keychains/login.keychain-db"));
+  assert.ok(isSensitive("/host/home/pote/.local/share/keyrings/x"));
+  assert.ok(isSensitive("/host/etc/shadow"));
 
   assert.ok(isWithin("/host/f/dev/a/b.ts", "/host/f/dev/a"));
   assert.ok(isWithin("/host/f/dev/a", "/host/f/dev/a"));

@@ -237,8 +237,26 @@ export async function gpuInfo(): Promise<GpuInfo | null> {
     );
     return parseNvidiaSmi(stdout);
   } catch {
-    return null;
+    return appleGpuInfo();
   }
+}
+
+/**
+ * Mac (#20) : pas de nvidia-smi. Puce et mémoire unifiée notées par make setup (.env) ; part
+ * utilisable par le GPU ~70 % ; mémoire utilisée = ce qu'occupent les modèles chargés (/api/ps).
+ */
+async function appleGpuInfo(): Promise<GpuInfo | null> {
+  if (process.env.ATELIER_GPU !== "apple") return null;
+  const unifiedMb = Number(process.env.ATELIER_HW_VRAM_MB) || 0;
+  const loaded = await listLoaded().catch(() => []);
+  return {
+    name: process.env.ATELIER_HW_GPU_NAME || "Apple Silicon",
+    vramTotalMb: Math.round(unifiedMb * 0.7),
+    vramUsedMb: Math.round(loaded.reduce((n, m) => n + m.sizeVram, 0) / 1024 / 1024),
+    utilization: 0,
+    temperature: 0,
+    driver: "Metal",
+  };
 }
 
 export function parseNvidiaSmi(stdout: string): GpuInfo | null {

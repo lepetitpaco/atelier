@@ -21,8 +21,13 @@ export const LIMITS = {
   listMaxEntries: 400,
 };
 
+/** Système de la machine (écrit par make setup) : décide de l'affichage des chemins (#19). */
+export type HostOs = "windows" | "linux" | "macos";
+export const HOST_OS: HostOs = process.env.ATELIER_HOST_OS === "linux" || process.env.ATELIER_HOST_OS === "macos" ? process.env.ATELIER_HOST_OS : "windows";
+
 /**
- * Chemin tapé par l'utilisateur (Windows ou déjà /host/…) → chemin dans le container.
+ * Chemin tapé par l'utilisateur → chemin dans le container : Windows (F:\dev → /host/f/dev),
+ * Linux et macOS (/home/moi → /host/home/moi), ou déjà /host/…
  * Rend null si le chemin n'est pas absolu ou remonte avec « .. ». Pur, testé.
  */
 export function toContainerPath(input: string): string | null {
@@ -32,17 +37,19 @@ export function toContainerPath(input: string): string | null {
     // déjà au format du container
   } else {
     const m = /^([a-zA-Z]):(?:[\\/](.*))?$/.exec(s);
-    if (!m) return null;
-    s = `${HOST_ROOT}/${m[1].toLowerCase()}/${(m[2] ?? "").replace(/\\/g, "/")}`;
+    if (m) s = `${HOST_ROOT}/${m[1].toLowerCase()}/${(m[2] ?? "").replace(/\\/g, "/")}`;
+    else if (s.startsWith("/")) s = `${HOST_ROOT}${s}`; // Linux, macOS
+    else return null;
   }
   if (s.split("/").includes("..")) return null;
   const norm = path.normalize(s).replace(/\/+$/, "");
-  // Au moins un dossier sous la lettre du disque : lier un disque entier serait trop large
+  // Au moins deux niveaux (F:\dev, /home/moi) : lier un disque entier ou /home serait trop large
   return norm.startsWith(HOST_ROOT + "/") && norm.split("/").length > 3 ? norm : null;
 }
 
-/** /host/f/dev/x → F:\dev\x (pour l'affichage). Pur, testé. */
-export function toHostPath(containerPath: string): string {
+/** Chemin du container → chemin de la machine pour l'affichage (F:\dev\x ou /home/moi/x). Pur, testé. */
+export function toHostPath(containerPath: string, os: HostOs = HOST_OS): string {
+  if (os !== "windows") return containerPath.startsWith(HOST_ROOT + "/") ? containerPath.slice(HOST_ROOT.length) : containerPath;
   const m = new RegExp(`^${HOST_ROOT}/([a-z])(?:/(.*))?$`).exec(containerPath);
   if (!m) return containerPath;
   return `${m[1].toUpperCase()}:\\${(m[2] ?? "").replace(/\//g, "\\")}`;
@@ -51,14 +58,14 @@ export function toHostPath(containerPath: string): string {
 /** child est-il égal à parent ou dedans ? Pur, testé. */
 export const isWithin = (child: string, parent: string) => child === parent || child.startsWith(parent.endsWith("/") ? parent : parent + "/");
 
-const SENSITIVE_DIRS = new Set([".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config/gh", "appdata", ".password-store", ".git"]);
+const SENSITIVE_DIRS = new Set([".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config/gh", "appdata", ".password-store", ".git", "library/keychains", ".local/share/keyrings"]);
 const SENSITIVE_FILE = [
   // .env, .env.local, .env.production… mais pas les modèles sans secret (.env.example…)
   /^\.env(\.(?!(example|sample|template|dist)$)[\w-]+)?$/i,
   /\.(pem|key|pfx|p12|kdbx|keystore|jks|ppk|asc|gpg|ovpn)$/i,
   /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
   /^(\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|\.htpasswd|credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/i,
-  /^(known_hosts|authorized_keys)$/i,
+  /^(known_hosts|authorized_keys|shadow|gshadow|sudoers)$/i,
   /\.(sqlite|db)-(wal|shm)$/i,
   /^(cookies|login data|web data)$/i,
 ];
@@ -72,7 +79,11 @@ export function isSensitive(p: string): string | null {
   for (let i = 0; i < parts.length; i++) {
     const low = parts[i].toLowerCase();
     if (SENSITIVE_DIRS.has(low)) return parts[i];
-    if (i + 1 < parts.length && SENSITIVE_DIRS.has(`${low}/${parts[i + 1].toLowerCase()}`)) return `${parts[i]}/${parts[i + 1]}`;
+    // Emplacements sur 2 ou 3 niveaux (.config/gh, Library/Keychains, .local/share/keyrings)
+    for (const n of [2, 3]) {
+      const seg = parts.slice(i, i + n);
+      if (seg.length === n && SENSITIVE_DIRS.has(seg.join("/").toLowerCase())) return seg.join("/");
+    }
   }
   const base = parts[parts.length - 1] ?? "";
   return SENSITIVE_FILE.some((re) => re.test(base)) ? base : null;

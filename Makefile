@@ -1,6 +1,6 @@
 # ─── Atelier — Makefile ───────────────────────────────────────────────────────
-# Depuis Git Bash (make : `winget install ezwinports.make`), WSL ou Linux, avec Docker Desktop.
-# Première fois :  make install
+# Windows (Git Bash, make : `winget install ezwinports.make`), WSL, Linux ou macOS, avec Docker.
+# Première fois :  make setup   (Docker déjà installé ; les modèles se téléchargent ensuite dans l'interface)
 # Usage :          make <cible> [MODEL=nom] [FILE=chemin] [PACK="m1 m2"]
 #
 # Les recettes ne font qu'appeler scripts/atelier.sh : voir l'en-tête de ce script.
@@ -11,7 +11,7 @@ RUN   := @bash scripts/atelier.sh
 export BACKUP_DIR ?= backups
 
 .DEFAULT_GOAL := help
-.PHONY: help install init check-docker check-gpu build rebuild up down restart logs ps status \
+.PHONY: help setup install init check-docker check-gpu build rebuild up down restart logs ps status \
 	pack pull rm-model models gpu warmup open shell db usage usage-export backup restore reindex clean update nuke
 
 help: ## Affiche cette aide
@@ -19,8 +19,11 @@ help: ## Affiche cette aide
 
 # ── Installation ──────────────────────────────────────────────────────────────
 
-install: ## Tout installer : config, image, démarrage, modèles recommandés
-	$(RUN) install $(PACK)
+setup: ## Installe tout sur cette machine : détecte le système et le matériel, configure, construit, démarre
+	$(RUN) setup
+
+install: ## Comme make setup
+	$(RUN) install
 
 init: ## Crée .env depuis .env.example (ne touche pas un .env existant)
 	$(RUN) init

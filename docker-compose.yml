@@ -1,5 +1,6 @@
 # ─── Atelier — un container (Ollama + interface + SQLite) + SearXNG, GPU obligatoire ──
-# Windows 11 + Docker Desktop (WSL2) + NVIDIA. Passer par le Makefile : `make help`.
+# Windows, Linux ou macOS, avec Docker. Installer avec `make setup` (détecte la machine) ; `make help`.
+# Sans GPU NVIDIA (Mac, CPU), make génère un docker-compose.override.yml qui retire la réservation GPU.
 #
 #   http://localhost:3333   → interface
 #   http://localhost:11434  → API Ollama (pour VS Code / Continue / OpenCode), locale uniquement
@@ -20,6 +21,10 @@ services:
     environment:
       # SearXNG du compose par défaut ; une URL dans .env le remplace (DuckDuckGo reste le repli)
       SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+      # Ollama dans le container (défaut) ; sur Mac, celui de la machine (ATELIER_OLLAMA=external, #20)
+      OLLAMA_URL: ${ATELIER_OLLAMA_URL:-http://127.0.0.1:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - searxng
     volumes:
