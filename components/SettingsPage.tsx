@@ -148,11 +148,12 @@ function ModesTab({ m }: { m: ModelsState }) {
 
 /** Bibliothèque : pour ta machine, aussi sur le disque, autres modèles (repliés, filtrables), ajout par nom. */
 function ModelsTab({ m }: { m: ModelsState }) {
-  const { t, lang } = useT();
+  const { t, tp, lang } = useT();
   const info = m.info!;
   const p = info.profile;
   const [filter, setFilter] = useState<Capability | null>(null);
   const [custom, setCustom] = useState("");
+  const [showAllOthers, setShowAllOthers] = useState(false);
 
   const same = (a: string, b: string) => a === b || a === `${b}:latest` || `${a}:latest` === b;
   const pack = p?.pack ?? [];
@@ -166,14 +167,24 @@ function ModelsTab({ m }: { m: ModelsState }) {
     return out;
   }, [p, info.embedModel, t]);
 
-  const mine = pack.map((id) => info.catalog.find((c) => same(c.id, id))).filter((c): c is CatalogEntry => !!c);
+  const packed = pack.map((id) => info.catalog.find((c) => same(c.id, id))).filter((c): c is CatalogEntry => !!c);
+  // Le modèle d'indexation à part : il ne discute pas, il sert à retrouver (mémoire, dossiers liés).
+  const mine = packed.filter((c) => !c.caps.includes("embed"));
+  const embedModel = info.catalog.find((c) => same(c.id, info.embedModel));
   const alsoInstalled = info.catalog.filter((c) => c.installed && !inPack(c.id));
   const notCatalog = info.installed.filter((i) => !info.catalog.some((c) => same(i.name, c.id)));
-  const others = info.catalog
-    .filter((c) => !c.installed && !inPack(c.id) && !c.caps.includes("embed"))
+  // Autres modèles : par défaut seulement les vraies alternatives, celles qui passent sur la machine
+  // et ne sont pas plus petites que le modèle du quotidien (un plus petit ne ferait pas mieux).
+  // Les plus petits et les trop gros restent accessibles derrière « Voir aussi… ».
+  const dailySize = info.catalog.find((c) => p && same(c.id, p.daily))?.sizeGb ?? 0;
+  const isAlternative = (c: CatalogEntry) => c.machineFit !== "too-big" && c.sizeGb >= dailySize;
+  const othersAll = info.catalog.filter((c) => !c.installed && !inPack(c.id) && !c.caps.includes("embed"));
+  const hiddenCount = othersAll.filter((c) => !isAlternative(c)).length;
+  const others = othersAll
+    .filter((c) => showAllOthers || isAlternative(c))
     .filter((c) => !filter || c.caps.includes(filter))
     .sort((a, b) => FIT_ORDER[a.machineFit ?? "too-big"] - FIT_ORDER[b.machineFit ?? "too-big"] || b.sizeGb - a.sizeGb); // à étiquette égale, le plus gros (le plus capable) d'abord
-  const othersTotal = info.catalog.filter((c) => !c.installed && !inPack(c.id) && !c.caps.includes("embed")).length;
+  const othersTotal = othersAll.length - hiddenCount;
   const pct = lang === "fr" ? " %" : "%";
 
   return (
@@ -189,6 +200,18 @@ function ModelsTab({ m }: { m: ModelsState }) {
           ))}
         </div>
       </section>
+
+      {embedModel && (
+        <section className="panel">
+          <div className="section-head">
+            <span className="bullet" /> {t("lib.embed")}
+          </div>
+          <p className="muted small">{t("lib.embedHelp")}</p>
+          <div className="catalog">
+            <ModelCard model={embedModel} m={m} />
+          </div>
+        </section>
+      )}
 
       {(alsoInstalled.length > 0 || notCatalog.length > 0) && (
         <section className="panel">
@@ -226,10 +249,10 @@ function ModelsTab({ m }: { m: ModelsState }) {
         </section>
       )}
 
-      {othersTotal > 0 && (
+      {othersAll.length > 0 && (
         <details className="panel others">
           <summary className="section-head">
-            <span className="bullet" /> {t("lib.others")} ({othersTotal})
+            <span className="bullet" /> {t("lib.others")} ({showAllOthers ? othersAll.length : othersTotal})
           </summary>
           <p className="muted small">{t("lib.othersHelp")}</p>
           <div className="filters" role="group" aria-label={t("lib.others")}>
@@ -244,9 +267,15 @@ function ModelsTab({ m }: { m: ModelsState }) {
           </div>
           <div className="catalog">
             {others.map((c) => (
-              <ModelCard key={c.id} model={c} m={m} />
+              <ModelCard key={c.id} model={c} m={m} optional />
             ))}
           </div>
+          {others.length === 0 && <p className="muted small">{t("lib.othersNone")}</p>}
+          {hiddenCount > 0 && (
+            <button type="button" className="btn btn-ghost show-more" aria-expanded={showAllOthers} onClick={() => setShowAllOthers((v) => !v)}>
+              {showAllOthers ? t("lib.othersLess") : tp("lib.othersMore", hiddenCount)}
+            </button>
+          )}
         </details>
       )}
 

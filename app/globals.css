@@ -2385,3 +2385,8 @@ button.conv-row {
     padding: 0 10px;
   }
 }
+
+.others .show-more {
+  margin-top: 12px;
+  min-height: 44px;
+}
