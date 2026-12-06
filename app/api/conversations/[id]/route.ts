@@ -1,3 +1,4 @@
+import { attachmentsByMessage } from "@/lib/attachments";
 import { deleteConversation, getConversation, getMessages, updateConversation } from "@/lib/conversations";
 import { usageFor } from "@/lib/context";
 import { isRunning } from "@/lib/agent";
@@ -10,7 +11,10 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const conversation = getConversation(id);
   if (!conversation) return fail("Introuvable", 404);
-  return json({ conversation, messages: getMessages(id), context: usageFor(id), running: isRunning(id) });
+  // Pièces jointes (#28) : sans les données, l'image se charge par /api/attachments/:id
+  const files = attachmentsByMessage(id);
+  const messages = getMessages(id).map((m) => (files[m.id] ? { ...m, attachments: files[m.id] } : m));
+  return json({ conversation, messages, context: usageFor(id), running: isRunning(id) });
 }
 
 export async function PATCH(request: Request, { params }: Ctx) {

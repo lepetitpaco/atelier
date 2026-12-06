@@ -4,7 +4,7 @@
 
 Atelier is a **100 % local AI assistant** with its own web interface. It runs in **one Docker container** on Windows, Linux or macOS: on an NVIDIA graphics card, on the chip of an Apple Silicon Mac, or even without a graphics card (smaller models, slower answers). Nothing leaves your machine, except the web searches you ask for.
 
-What it does: chat with several answer modes (Auto, Quick, All-round, Reasoning, Code, Code+, Web, Deep research), long-term memory, projects, read-only access to folders you link, web search through a private SearXNG, and a built-in model manager.
+What it does: chat with several answer modes (Auto, Quick, All-round, Reasoning, Code, Code+, Web, Deep research), long-term memory, projects, read-only access to folders you link, web search through a private SearXNG, attachments (paste a screenshot, drag and drop: images, PDF, Word, Excel, text), and a built-in model manager.
 
 ## Requirements
 

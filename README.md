@@ -21,6 +21,7 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
 - **Notes de lecture et éclaireur** : quand une réponse lit beaucoup de fichiers, les plus anciens sont remplacés par des notes (6 lectures au plus par étape). Pour une analyse d'ensemble d'un dossier lié, le petit modèle explore et prend des notes d'abord, puis le gros modèle part de ces notes (mesuré : 1 min 36 au lieu de 3 min 22, contexte à 15 % au lieu de 83 %).
 - **Contexte et compactage** : une jauge montre la part de la fenêtre utilisée. Au-delà de 75 %, les anciens messages sont résumés en base. Ils restent visibles à l'écran, mais le modèle ne voit plus que le résumé et la suite.
 - **Recherche dans tout l'historique**, plein texte et par le sens à la fois.
+- **Pièces jointes** : coller une capture (Ctrl+V), glisser-déposer ou trombone. Images (vues par les modèles qui voient les images, sinon Atelier propose un mode qui les voit), PDF (texte, ou pages en images s'il est scanné), Word, Excel, texte et code. Tout est lu sur ta machine.
 - **Gestionnaire de modèles** intégré :
   - téléchargement en un clic avec barre de progression ;
   - indicateur « 100 % GPU » ou « GPU + RAM » ;

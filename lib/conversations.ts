@@ -1,4 +1,5 @@
 /** Conversations et messages (SQLite). */
+import { imageNote } from "./filetypes";
 import { NOTED_STUB } from "./workmem";
 import { db, newId, now, parseJson } from "./db";
 import type { OllamaMessage, ToolCall } from "./ollama";
@@ -137,8 +138,18 @@ export function setSummary(conversationId: string, summary: string | null, upto:
   db().prepare(`UPDATE conversations SET summary = ?, summary_upto = ? WHERE id = ?`).run(summary, upto, conversationId);
 }
 
-export function toOllamaMessages(rows: MessageRow[]): OllamaMessage[] {
+/**
+ * Messages pour Ollama. `images` (#28) : images jointes par message ; avec `vision`, les plus récentes
+ * partent avec leur message, les autres (et toutes si le modèle ne voit pas) sont annoncées en texte.
+ */
+export function toOllamaMessages(rows: MessageRow[], images: Record<number, { name: string; data?: string }[]> = {}, vision = false): OllamaMessage[] {
   return rows.map((r) => {
+    const imgs = r.role === "user" ? images[r.id] : undefined;
+    if (imgs?.length) {
+      const sent = vision ? imgs.filter((i) => i.data).map((i) => i.data!) : [];
+      const notes = imgs.map((i) => imageNote(i.name, vision && !!i.data)).join("\n");
+      return { role: "user", content: `${r.content}\n\n${notes}`.trim(), ...(sent.length ? { images: sent } : {}) };
+    }
     // Lecture remplacée par sa note de lecture (lib/workmem.ts) : version courte
     if (r.role === "tool") return { role: "tool", content: r.status === "noted" ? NOTED_STUB : r.content, tool_name: r.tool_name ?? undefined };
     if (r.role === "assistant") return { role: "assistant", content: r.content, ...(r.tool_calls?.length ? { tool_calls: r.tool_calls } : {}) };

@@ -3,7 +3,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, FileText, Globe, Link2, Paperclip, Square, X } from "lucide-react";
 import type { Mode } from "@/lib/catalog";
-import { langFromName, readTextFile, type CatalogEntry, type InstalledModel } from "@/lib/client";
+import { langFromName, type CatalogEntry, type InstalledModel } from "@/lib/client";
+import { extractFile, type ImagePart } from "@/lib/extract";
+import { MAX_IMAGES } from "@/lib/filetypes";
 import { MODE_ICONS } from "./icons";
 import { LinkChips, LinkInput, useLinks, type PendingLink } from "./LinkedPaths";
 import { api } from "@/lib/client";
@@ -27,10 +29,10 @@ export const Composer = forwardRef<
     status: string | null;
     onMode: (id: string) => void;
     onWeb: (v: boolean) => void;
-    /** Pendant une réponse, onSend met le message en file d'attente (voir Atelier.tsx). */
-    onSend: (text: string, links: string[]) => void;
+    /** Pendant une réponse, onSend met le message en file d'attente (voir Atelier.tsx). Images jointes : #28. */
+    onSend: (text: string, links: string[], images: ImagePart[]) => void;
     /** Ctrl+Entrée : arrête la réponse et repart avec tout ce qui attend (+ ce texte). */
-    onForce: (text: string, links: string[]) => void;
+    onForce: (text: string, links: string[], images: ImagePart[]) => void;
     /** Messages en attente, affichés au-dessus du champ. */
     queue: string[];
     onUnqueue: (index: number) => void;
@@ -44,6 +46,7 @@ export const Composer = forwardRef<
   const { t, tp, lang } = useT();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [images, setImages] = useState<ImagePart[]>([]);
   const [menu, setMenu] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingLink[]>([]);
@@ -85,26 +88,37 @@ export const Composer = forwardRef<
   const isInstalled = (model: string) => model === "auto" || installed.some((i) => i.name === model || i.name === `${model}:latest`);
   const fitOf = (model: string) => catalog.find((c) => c.id === model)?.fit;
 
+  /** Images, PDF, Word, Excel, texte (#28) : lus dans le navigateur, puis joints au message. */
   const addFiles = async (list: FileList | File[]) => {
     setErr(null);
-    for (const f of Array.from(list)) {
+    let count = images.length;
+    for (const [i, f] of Array.from(list).entries()) {
       try {
-        const content = await readTextFile(f, undefined, lang);
-        setFiles((prev) => [...prev.filter((p) => p.name !== f.name), { name: f.name, content }]);
+        const got = await extractFile(f, lang, count + i);
+        if (got.texts.length) setFiles((prev) => [...prev.filter((p) => !got.texts.some((x) => x.name === p.name)), ...got.texts]);
+        if (got.images.length) {
+          const room = MAX_IMAGES - count;
+          if (got.images.length > room) setErr(t("composer.maxImages", { max: MAX_IMAGES }));
+          const kept = got.images.slice(0, Math.max(0, room));
+          count += kept.length;
+          setImages((prev) => [...prev, ...kept]);
+        }
+        if (got.note) setErr(got.note);
       } catch (e) {
         setErr((e as Error).message);
       }
     }
   };
 
-  const hasContent = !!text.trim() || files.length > 0;
+  const hasContent = !!text.trim() || files.length > 0 || images.length > 0;
 
   /** Texte + pièces jointes, puis remise à zéro du champ. */
-  const take = (): [string, string[]] => {
+  const take = (): [string, string[], ImagePart[]] => {
     const attached = files.map((f) => `\n\n<fichier nom="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</fichier>`).join("");
-    const out: [string, string[]] = [`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path)];
+    const out: [string, string[], ImagePart[]] = [`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path), images];
     setText("");
     setFiles([]);
+    setImages([]);
     setPending([]);
     setLinking(false);
     return out;
@@ -113,7 +127,7 @@ export const Composer = forwardRef<
   /** Entrée : envoie (ou met en file pendant une réponse). Entrée sur un champ vide avec une file = forcer. */
   const submit = () => {
     if (!hasContent) {
-      if (streaming && queue.length) onForce("", []);
+      if (streaming && queue.length) onForce("", [], []);
       return;
     }
     onSend(...take());
@@ -122,7 +136,7 @@ export const Composer = forwardRef<
   /** Ctrl+Entrée : forcer (arrêt de la réponse, tout repart en un seul message). */
   const force = () => {
     if (!hasContent && !queue.length) return;
-    onForce(...(hasContent ? take() : (["", []] as [string, string[]])));
+    onForce(...(hasContent ? take() : (["", [], []] as [string, string[], ImagePart[]])));
   };
 
   /** Remet un message de la file dans le champ pour le modifier. */
@@ -135,6 +149,11 @@ export const Composer = forwardRef<
   if (!mode) return null;
   const ModeIcon = MODE_ICONS[mode.icon];
   const missing = !isInstalled(mode.model);
+  // Images jointes et modèle qui ne les voit pas (#28) : le dire avant l'envoi, proposer un mode qui les voit.
+  // Seulement pour un modèle connu du catalogue ; en Auto, le serveur choisit lui-même un mode qui voit.
+  const sees = (model: string) => catalog.find((c) => c.id === model || `${c.id}:latest` === model)?.caps.includes("vision");
+  const blind = images.length > 0 && mode.id !== "auto" && sees(mode.model) === false;
+  const visionMode = blind ? ["polyvalent", "rapide", "reflechi", "deep"].map((id) => modes.find((x) => x.id === id)).find((x) => x && sees(x.model) && isInstalled(x.model)) : undefined;
 
   return (
     <div
@@ -181,6 +200,19 @@ export const Composer = forwardRef<
               setLinking(false);
             }}
           />
+        )}
+        {images.length > 0 && (
+          <div className="image-attachments">
+            {images.map((img, i) => (
+              <span key={`${img.name}-${i}`} className="image-chip" title={img.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.preview} alt={img.name} />
+                <button type="button" onClick={() => setImages((p) => p.filter((_, j) => j !== i))} aria-label={t("composer.removeImage", { name: img.name })}>
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
         )}
         {(files.length > 0 || links.length > 0 || pending.length > 0) && (
           <div className="attachments">
@@ -323,7 +355,7 @@ export const Composer = forwardRef<
               </button>
             </>
           ) : (
-            <button type="button" className="send" onClick={submit} disabled={!text.trim() && !files.length} aria-label={t("composer.send")}>
+            <button type="button" className="send" onClick={submit} disabled={!hasContent} aria-label={t("composer.send")}>
               <ArrowUp size={18} />
             </button>
           )}
@@ -335,6 +367,16 @@ export const Composer = forwardRef<
           <button type="button" className="linklike" onClick={onOpenModels}>
             {t("composer.downloadIt")}
           </button>
+        </div>
+      )}
+      {blind && (
+        <div className="composer-hint warn">
+          {t("composer.noVision", { model: mode.model })}{" "}
+          {visionMode && (
+            <button type="button" className="linklike" onClick={() => onMode(visionMode.id)}>
+              {t("composer.useVision", { mode: modeLabel(visionMode, lang) })}
+            </button>
+          )}
         </div>
       )}
       {err && <div className="composer-hint warn">{err}</div>}
