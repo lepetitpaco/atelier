@@ -12,6 +12,7 @@ import { withTaskPrefix } from "./embeddings";
 import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, groupTurns, type MessageRow } from "./client";
+import { conversationToMarkdown, exportFileName } from "./export";
 
 test("vecteurs : aller-retour BLOB et cosinus", () => {
   const v = [0.1, -0.5, 2];
@@ -144,4 +145,18 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(dateBucket("2026-12-06T08:00:00", now), "Aujourd'hui");
   assert.equal(dateBucket("2026-12-05T08:00:00", now), "Hier");
   assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
+});
+
+test("export : markdown et nom de fichier", () => {
+  const row = (id: number, role: MessageRow["role"], content: string, extra: Partial<MessageRow> = {}) =>
+    ({ id, conversation_id: "c", role, content, thinking: null, tool_calls: null, tool_name: null, model: null, status: "done", stats: null, created_at: "", ...extra }) as never;
+  const md = conversationToMarkdown({ title: "Mon test", created_at: "2026-12-06T00:00:00Z", model: "qwen3.5:9b", summary: null }, [
+    row(1, "user", "Bonjour"),
+    row(2, "tool", "…", { tool_name: "web_search", stats: { summary: "3 résultats" } as never }),
+    row(3, "assistant", "Salut !"),
+  ]);
+  assert.match(md, /^# Mon test/);
+  assert.match(md, /### Toi\n\nBonjour/);
+  assert.match(md, /outil `web_search` : 3 résultats/);
+  assert.equal(exportFileName("Été 2026 : bilan !"), "Ete-2026-bilan.md");
 });
