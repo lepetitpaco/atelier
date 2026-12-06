@@ -183,7 +183,7 @@ function ModelsTab({ m }: { m: ModelsState }) {
   const others = othersAll
     .filter((c) => showAllOthers || isAlternative(c))
     .filter((c) => !filter || c.caps.includes(filter))
-    .sort((a, b) => FIT_ORDER[a.machineFit ?? "too-big"] - FIT_ORDER[b.machineFit ?? "too-big"] || b.sizeGb - a.sizeGb); // à étiquette égale, le plus gros (le plus capable) d'abord
+    .sort((a, b) => Number(isAlternative(b)) - Number(isAlternative(a)) || FIT_ORDER[a.machineFit ?? "too-big"] - FIT_ORDER[b.machineFit ?? "too-big"] || b.sizeGb - a.sizeGb); // à étiquette égale, le plus gros (le plus capable) d'abord
   const othersTotal = othersAll.length - hiddenCount;
   const pct = lang === "fr" ? " %" : "%";
 

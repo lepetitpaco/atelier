@@ -2389,4 +2389,8 @@ button.conv-row {
 .others .show-more {
   margin-top: 12px;
   min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
 }
