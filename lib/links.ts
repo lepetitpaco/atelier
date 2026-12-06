@@ -17,7 +17,7 @@ export const LIMITS = {
   maxFilesPerLink: 4000,
   maxIndexedBytesPerLink: 40_000_000,
   readMaxLines: 400,
-  readMaxChars: 40_000,
+  readMaxChars: 24_000, // ~6 600 jetons par lecture : le modèle lit par morceaux (#10)
   listMaxEntries: 400,
 };
 

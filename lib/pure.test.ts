@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { cosine, fromBlob, toBlob, topK } from "./vector";
 import { ftsQuery, rrfMerge, snippet } from "./history";
 import { chunkText } from "./projects";
-import { pickCompactionCut, trimHistory } from "./context";
+import { estimateMessages, pickCompactionCut, shrinkOldTools, trimHistory } from "./context";
 import { cleanTitle, parseFacts } from "./background";
 import { parseToolArgs } from "./tools";
 import { decodeDdgHref, isDdgChallenge, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
@@ -66,7 +66,27 @@ test("contexte : coupe de compactage et budget", () => {
   ];
   const kept = trimHistory(msgs, 10_000);
   assert.equal(kept[0].role, "user");
-  assert.equal(trimHistory(msgs, 150).length, 1);
+  // Budget trop serré : la question reste quand même (avant : seule la réponse restait)
+  const tight = trimHistory(msgs, 150);
+  assert.equal(tight[0].role, "user");
+
+  // Un échange avec beaucoup de fichiers lus : la question reste, les lectures sont raccourcies
+  const big = [
+    { role: "user" as const, content: "vieille question" },
+    { role: "assistant" as const, content: "vieille réponse" },
+    { role: "user" as const, content: "analyse le code" },
+    ...Array.from({ length: 30 }, () => ({ role: "tool" as const, content: "x".repeat(15_000) })),
+    { role: "assistant" as const, content: "voici l'analyse" },
+  ];
+  const sent = trimHistory(big, 20_000);
+  assert.ok(sent.some((m) => m.content === "analyse le code"));
+  assert.ok(estimateMessages(sent) <= 20_000 + 15_000); // les 3 derniers messages restent entiers
+  // La jauge compte les vieux résultats raccourcis, comme l'envoi
+  assert.ok(estimateMessages(shrinkOldTools(big)) < estimateMessages(big) / 3);
+  // Compactage : peu de messages, on peut garder seulement le dernier échange
+  const rowsBig = big.map(({ role }) => ({ role })) as Pick<MessageRow, "role">[];
+  assert.equal(pickCompactionCut(rowsBig, 6), -1);
+  assert.equal(pickCompactionCut(rowsBig, 2), 2);
 });
 
 test("tâches de fond : titre et faits", () => {
