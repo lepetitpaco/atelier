@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import { Check, Copy } from "lucide-react";
+import { useT } from "./I18n";
 
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -14,10 +15,11 @@ function textOf(node: ReactNode): string {
 }
 
 function CodeBlock({ children }: { children?: ReactNode }) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   const child = Array.isArray(children) ? children[0] : children;
   const cls = (child as { props?: { className?: string } })?.props?.className ?? "";
-  const lang = /language-([\w+#-]+)/.exec(cls)?.[1] ?? "texte";
+  const lang = /language-([\w+#-]+)/.exec(cls)?.[1] ?? t("md.text");
   const copy = async () => {
     const text = textOf(children).replace(/\n$/, "");
     try {
@@ -37,8 +39,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     <div className="codeblock">
       <div className="codeblock-head">
         <span>{lang}</span>
-        <button type="button" onClick={copy} aria-label="Copier le code">
-          {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "copié" : "copier"}
+        <button type="button" onClick={copy} aria-label={t("md.copyCode")}>
+          {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("md.copied") : t("md.copy")}
         </button>
       </div>
       <pre>{children}</pre>

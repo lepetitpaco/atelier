@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Layers, Loader2, NotebookPen } from "lucide-react";
 import type { ContextInfo } from "@/lib/types";
 import { api, formatTokens } from "@/lib/client";
+import { useT } from "./I18n";
 
 /** Jauge de contexte façon Claude : part de la fenêtre utilisée + bouton Compacter. */
 export function ContextGauge({
@@ -17,6 +18,7 @@ export function ContextGauge({
   disabled: boolean;
   onCompact: () => Promise<string | null>;
 }) {
+  const { t, tp } = useT();
   const [open, setOpen] = useState(false);
   const [memo, setMemo] = useState<{ work: string; files: Record<string, string> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ export function ContextGauge({
 
   return (
     <div className="ctx" ref={ref}>
-      <button type="button" className={`ctx-btn ${level}`} onClick={() => setOpen((o) => !o)} title="Contexte utilisé">
+      <button type="button" className={`ctx-btn ${level}`} onClick={() => setOpen((o) => !o)} title={t("ctx.title")}>
         <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
           <circle cx="11" cy="11" r={r} className="ctx-track" />
           <circle cx="11" cy="11" r={r} className="ctx-fill" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 11 11)" />
@@ -54,19 +56,14 @@ export function ContextGauge({
       {open && (
         <div className="ctx-pop">
           <div className="ctx-row">
-            <span>Contexte</span>
-            <b>
-              {formatTokens(context.tokens)} / {formatTokens(context.limit)} jetons
-            </b>
+            <span>{t("ctx.label")}</span>
+            <b>{t("ctx.tokens", { used: formatTokens(context.tokens), limit: formatTokens(context.limit) })}</b>
           </div>
           <div className="meter">
             <div className={`meter-fill ${level}`} style={{ width: `${pct}%` }} />
           </div>
           <p className="muted small">
-            {context.hasSummary
-              ? `${context.summarized} anciens messages sont résumés ; le modèle voit le résumé + la suite.`
-              : "Tout l'historique est envoyé au modèle."}{" "}
-            Compactage automatique au-delà de 75 %.
+            {context.hasSummary ? t("ctx.summarized", { n: context.summarized }) : t("ctx.full")} {t("ctx.auto")}
           </p>
           <button
             type="button"
@@ -79,24 +76,22 @@ export function ContextGauge({
               setBusy(false);
             }}
           >
-            {busy ? <Loader2 size={13} className="spin" /> : <Layers size={13} />} Compacter maintenant
+            {busy ? <Loader2 size={13} className="spin" /> : <Layers size={13} />} {t("ctx.compactNow")}
           </button>
           {msg && <p className="small muted">{msg}</p>}
           {memo && (memo.work.trim() || Object.keys(memo.files).length > 0) && (
             <div className="ctx-memo">
               <div className="ctx-row">
                 <span>
-                  <NotebookPen size={13} /> Mémoire de travail
+                  <NotebookPen size={13} /> {t("ctx.workMemory")}
                 </span>
-                <span className="muted small">
-                  {Object.keys(memo.files).length} fichier{Object.keys(memo.files).length > 1 ? "s" : ""} noté{Object.keys(memo.files).length > 1 ? "s" : ""}
-                </span>
+                <span className="muted small">{tp("ctx.notedFiles", Object.keys(memo.files).length)}</span>
               </div>
-              <p className="muted small">Tenue à jour après chaque réponse et envoyée au modèle à chaque message : il garde l&apos;essentiel même quand les vieux messages ne lui sont plus envoyés.</p>
+              <p className="muted small">{t("ctx.workMemoryHelp")}</p>
               {memo.work.trim() && <pre className="ctx-memo-text">{memo.work.trim()}</pre>}
               {Object.keys(memo.files).length > 0 && (
                 <details>
-                  <summary className="small">Notes de lecture</summary>
+                  <summary className="small">{t("ctx.readingNotes")}</summary>
                   <pre className="ctx-memo-text">{Object.entries(memo.files).map(([k, v]) => `### ${k}\n${v}`).join("\n\n")}</pre>
                 </details>
               )}

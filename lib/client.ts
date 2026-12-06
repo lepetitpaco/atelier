@@ -1,6 +1,7 @@
 /** Appels API côté navigateur + regroupement des messages pour l'affichage. Aucun import serveur. */
 import type { CatalogModel, Mode } from "./catalog";
 import type { ChatRequest, ContextInfo, RunStats, StreamEvent, UiToolEvent } from "./types";
+import { LOCALE, translate, type Lang } from "./i18n";
 
 export type Conversation = {
   id: string;
@@ -235,26 +236,33 @@ export function groupTurns(rows: MessageRow[], summaryUpto = 0): Turn[] {
 }
 
 /** Libellé de groupe de date pour la barre latérale. Pure, testée. */
-export function dateBucket(iso: string, now = new Date()): string {
+export function dateBucket(iso: string, now = new Date(), lang: Lang = "fr"): string {
   const d = new Date(iso);
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  if (diff <= 0) return "Aujourd'hui";
-  if (diff === 1) return "Hier";
-  if (diff < 7) return "7 derniers jours";
-  if (diff < 30) return "30 derniers jours";
-  return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  if (diff <= 0) return translate(lang, "date.today");
+  if (diff === 1) return translate(lang, "date.yesterday");
+  if (diff < 7) return translate(lang, "date.last7");
+  if (diff < 30) return translate(lang, "date.last30");
+  return d.toLocaleDateString(LOCALE[lang], { month: "long", year: "numeric" });
 }
 
-export const formatBytes = (n: number) =>
-  n >= 1e9 ? `${(n / 1e9).toFixed(1)} Go` : n >= 1e6 ? `${Math.round(n / 1e6)} Mo` : n >= 1e3 ? `${Math.round(n / 1e3)} Ko` : `${n} o`;
+/** Taille lisible (Go / GB…). Pure, testée. */
+export const formatBytes = (n: number, lang: Lang = "fr") =>
+  n >= 1e9
+    ? translate(lang, "unit.gb", { n: (n / 1e9).toFixed(1) })
+    : n >= 1e6
+      ? translate(lang, "unit.mb", { n: Math.round(n / 1e6) })
+      : n >= 1e3
+        ? translate(lang, "unit.kb", { n: Math.round(n / 1e3) })
+        : translate(lang, "unit.b", { n });
 export const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
 
 /** Lit un fichier texte côté navigateur (refuse les binaires). */
-export async function readTextFile(file: File, maxBytes = 2_000_000): Promise<string> {
-  if (file.size > maxBytes) throw new Error(`${file.name} : trop gros (${formatBytes(file.size)}, max ${formatBytes(maxBytes)})`);
+export async function readTextFile(file: File, maxBytes = 2_000_000, lang: Lang = "fr"): Promise<string> {
+  if (file.size > maxBytes) throw new Error(translate(lang, "file.tooBig", { name: file.name, size: formatBytes(file.size, lang), max: formatBytes(maxBytes, lang) }));
   const text = await file.text();
-  if (/\u0000/.test(text.slice(0, 4000))) throw new Error(`${file.name} : fichier binaire non supporté (texte et code seulement)`);
+  if (/\u0000/.test(text.slice(0, 4000))) throw new Error(translate(lang, "file.binary", { name: file.name }));
   return text;
 }
 

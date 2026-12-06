@@ -13,7 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { DICT, langFromNavigator, translate } from "./i18n";
+import { DICT, langFromNavigator, translate, translatePlural } from "./i18n";
 import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
@@ -184,6 +184,10 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
   assert.equal(formatBytes(2900), "3 Ko");
   assert.equal(formatBytes(6.6e9), "6.6 Go");
+  assert.equal(dateBucket("2026-12-05T08:00:00", now, "en"), "Yesterday");
+  assert.equal(dateBucket("2026-12-02T08:00:00", now, "en"), "Last 7 days");
+  assert.equal(formatBytes(2900, "en"), "3 KB");
+  assert.equal(formatBytes(6.6e9, "en"), "6.6 GB");
 });
 
 test("export : markdown et nom de fichier", () => {
@@ -434,4 +438,16 @@ test("i18n : mêmes clés en français et en anglais, variables remplacées", ()
   assert.equal(langFromNavigator("fr-FR"), "fr");
   assert.equal(langFromNavigator("en-US"), "en");
   assert.equal(langFromNavigator(undefined), "en");
+});
+
+test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {
+  for (const k of Object.keys(DICT.fr)) {
+    if (k.endsWith(".one")) assert.ok(k.replace(/\.one$/, ".other") in DICT.fr, `${k} sans .other`);
+  }
+  assert.equal(translatePlural("fr", "common.files", 0), "0 fichier");
+  assert.equal(translatePlural("fr", "common.files", 1), "1 fichier");
+  assert.equal(translatePlural("fr", "common.files", 3), "3 fichiers");
+  assert.equal(translatePlural("en", "common.files", 0), "0 files");
+  assert.equal(translatePlural("en", "common.files", 1), "1 file");
+  assert.equal(translatePlural("en", "thread.memories", 2), "2 memories");
 });
