@@ -9,11 +9,11 @@ import { cleanTitle, parseFacts } from "./background";
 import { parseToolArgs } from "./tools";
 import { decodeDdgHref, isDdgChallenge, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
 import { withTaskPrefix } from "./embeddings";
-import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
+import { fitsInVram, kvCacheGb, AUTO_MODE, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { DICT, langFromNavigator, translate, translatePlural } from "./i18n";
+import { DICT, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
 import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
@@ -438,6 +438,23 @@ test("i18n : mêmes clés en français et en anglais, variables remplacées", ()
   assert.equal(langFromNavigator("fr-FR"), "fr");
   assert.equal(langFromNavigator("en-US"), "en");
   assert.equal(langFromNavigator(undefined), "en");
+});
+
+test("i18n : chaque mode et chaque modèle du catalogue a sa traduction anglaise", () => {
+  for (const m of [AUTO_MODE, ...DEFAULT_MODES]) {
+    assert.ok(m.labelEn.trim() && m.hintEn.trim(), `mode ${m.id} sans anglais`);
+    assert.equal(modeLabel(m, "en"), m.labelEn);
+    assert.equal(modeLabel(m, "fr"), m.label);
+    assert.equal(modeHint(m, "en"), m.hintEn);
+  }
+  for (const c of CATALOG) {
+    assert.ok(c.blurbEn.trim(), `modèle ${c.id} sans anglais`);
+    assert.notEqual(c.blurbEn, c.blurb, `modèle ${c.id} : texte anglais identique au français`);
+    assert.equal(modelBlurb(c, "en"), c.blurbEn);
+    assert.equal(modelBlurb(c, "fr"), c.blurb);
+  }
+  // Ancien objet sans champ anglais (ex. réponse d'un serveur pas à jour) : repli sur le français
+  assert.equal(modeLabel({ label: "Rapide" }, "en"), "Rapide");
 });
 
 test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {

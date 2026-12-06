@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "./I18n";
+import { modeHint, modeLabel } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, ChevronRight, Copy, FileText, Layers, Pencil, RotateCcw } from "lucide-react";
 import type { Mode } from "@/lib/catalog";
@@ -100,7 +101,7 @@ export function Thread({
   needsSetup?: boolean;
   onSetup?: () => void;
 }) {
-  const { t, tp } = useT();
+  const { t, tp, lang } = useT();
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -126,6 +127,10 @@ export function Thread({
   };
 
   const lastAssistant = [...turns].reverse().find((x) => x.kind === "assistant");
+  const autoLabel = (id: string | undefined) => {
+    const m = modes.find((x) => x.id === id);
+    return m ? modeLabel(m, lang) : id;
+  };
   const byLabel = (by: string) =>
     by === "règles" ? t("thread.by.rules") : by === "modèle" ? t("thread.by.model") : by === "suite" ? t("thread.by.followup") : by === "défaut" ? t("thread.by.default") : by;
 
@@ -153,8 +158,8 @@ export function Thread({
               return (
                 <button key={m.id} type="button" className={`mode-card ${m.id === modeId ? "active" : ""}`} onClick={() => onMode(m.id)}>
                   <Icon size={18} />
-                  <b>{m.label}</b>
-                  <small>{m.hint}</small>
+                  <b>{modeLabel(m, lang)}</b>
+                  <small>{modeHint(m, lang)}</small>
                 </button>
               );
             })}
@@ -250,7 +255,7 @@ export function Thread({
                   <span className="stats">
                     {turn.stats.auto ? (
                       <span className="auto-chip" title={t("thread.autoTitle", { by: byLabel(turn.stats.auto.by), reason: turn.stats.auto.reason })}>
-                        Auto → {modes.find((m) => m.id === turn.stats!.mode)?.label ?? turn.stats.mode}
+                        Auto → {autoLabel(turn.stats.mode)}
                       </span>
                     ) : null}
                     {turn.stats.scout ? <span title={t("thread.scoutTitle")}>{t("thread.scout", { model: turn.stats.scout })}</span> : null}

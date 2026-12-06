@@ -556,6 +556,14 @@ export function translate(lang: Lang, key: Key, vars: Record<string, string | nu
   return s.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
 }
 
+/**
+ * Nom, description d'un mode et présentation d'un modèle du catalogue dans la langue choisie (#23).
+ * Les textes anglais sont dans lib/catalog.ts à côté des français ; l'id et les consignes ne changent pas.
+ */
+export const modeLabel = (m: { label: string; labelEn?: string }, lang: Lang) => (lang === "en" && m.labelEn) || m.label;
+export const modeHint = (m: { hint: string; hintEn?: string }, lang: Lang) => (lang === "en" && m.hintEn) || m.hint;
+export const modelBlurb = (m: { blurb: string; blurbEn?: string }, lang: Lang) => (lang === "en" && m.blurbEn) || m.blurb;
+
 /** Clés qui ont une forme au singulier (`.one`) et au pluriel (`.other`). */
 type PluralOf<K> = K extends `${infer B}.one` ? B : never;
 export type PluralKey = PluralOf<Key>;

@@ -8,6 +8,7 @@ import { MODE_ICONS } from "./icons";
 import { LinkChips, LinkInput, useLinks, type PendingLink } from "./LinkedPaths";
 import { api } from "@/lib/client";
 import { useT } from "./I18n";
+import { modeHint, modeLabel } from "@/lib/i18n";
 
 export type ComposerHandle = { fill: (text: string) => void; focus: () => void };
 type Attachment = { name: string; content: string };
@@ -203,7 +204,7 @@ export const Composer = forwardRef<
           ref={area}
           value={text}
           rows={1}
-          placeholder={streaming ? t("composer.placeholderStreaming") : t("composer.placeholder", { mode: mode.label })}
+          placeholder={streaming ? t("composer.placeholderStreaming") : t("composer.placeholder", { mode: modeLabel(mode, lang) })}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
             if (e.clipboardData.files.length) {
@@ -223,7 +224,7 @@ export const Composer = forwardRef<
           <div className="mode-picker" ref={menuRef}>
             <button type="button" className={`mode-btn ${missing ? "missing" : ""}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
               <ModeIcon size={15} />
-              <span>{mode.label}</span>
+              <span>{modeLabel(mode, lang)}</span>
               <span className="mode-model">{mode.id === "auto" ? t("composer.autoPicks") : mode.model}</span>
               <ChevronDown size={14} />
             </button>
@@ -248,8 +249,8 @@ export const Composer = forwardRef<
                     >
                       <Icon size={17} className="mode-item-icon" />
                       <span className="mode-item-text">
-                        <b>{m.label}</b>
-                        <small>{m.hint}</small>
+                        <b>{modeLabel(m, lang)}</b>
+                        <small>{modeHint(m, lang)}</small>
                       </span>
                       <span className="mode-item-meta">
                         {m.id === "auto" ? (

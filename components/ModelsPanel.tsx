@@ -7,6 +7,7 @@ import { api, formatBytes, pullModel, type ModelsInfo } from "@/lib/client";
 import { MODE_ICONS } from "./icons";
 import { MachineSetup } from "./MachineSetup";
 import { useT } from "./I18n";
+import { modeHint, modeLabel, modelBlurb } from "@/lib/i18n";
 
 type PullState = { percent?: number; status: string; error?: string; done?: boolean };
 
@@ -214,8 +215,8 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                   <div key={m.id} className="mode-row">
                     <Icon size={16} className="mode-row-icon" />
                     <div className="mode-row-label">
-                      <b>{m.label}</b>
-                      <small>{m.hint}</small>
+                      <b>{modeLabel(m, lang)}</b>
+                      <small>{modeHint(m, lang)}</small>
                     </div>
                     <select value={m.model} onChange={(e) => setMode(m.id, { model: e.target.value })}>
                       {[...options].map((o) => (
@@ -273,7 +274,7 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                         </span>
                       ))}
                     </div>
-                    <p className="model-blurb">{m.blurb}</p>
+                    <p className="model-blurb">{modelBlurb(m, lang)}</p>
                     <code className="model-tag">{m.id}</code>
                     {pulling && (
                       <div className="pull">
