@@ -11,7 +11,7 @@ import { decodeDdgHref, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./w
 import { withTaskPrefix } from "./embeddings";
 import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
-import { dateBucket, groupTurns, type MessageRow } from "./client";
+import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
 
 test("vecteurs : aller-retour BLOB et cosinus", () => {
@@ -145,6 +145,8 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(dateBucket("2026-12-06T08:00:00", now), "Aujourd'hui");
   assert.equal(dateBucket("2026-12-05T08:00:00", now), "Hier");
   assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
+  assert.equal(formatBytes(2900), "3 Ko");
+  assert.equal(formatBytes(6.6e9), "6.6 Go");
 });
 
 test("export : markdown et nom de fichier", () => {

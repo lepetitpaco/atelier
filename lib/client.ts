@@ -204,7 +204,8 @@ export function dateBucket(iso: string, now = new Date()): string {
   return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 }
 
-export const formatBytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} Go` : `${Math.round(n / 1e6)} Mo`);
+export const formatBytes = (n: number) =>
+  n >= 1e9 ? `${(n / 1e9).toFixed(1)} Go` : n >= 1e6 ? `${Math.round(n / 1e6)} Mo` : n >= 1e3 ? `${Math.round(n / 1e3)} Ko` : `${n} o`;
 export const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
 
 /** Lit un fichier texte côté navigateur (refuse les binaires). */
