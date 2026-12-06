@@ -7,7 +7,7 @@ import { chunkText } from "./projects";
 import { pickCompactionCut, trimHistory } from "./context";
 import { cleanTitle, parseFacts } from "./background";
 import { parseToolArgs } from "./tools";
-import { decodeDdgHref, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
+import { decodeDdgHref, isDdgChallenge, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
 import { withTaskPrefix } from "./embeddings";
 import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
@@ -233,4 +233,9 @@ test("chemins liés : conversion, confinement et fichiers sensibles", () => {
   assert.ok(ign("build", true) && !ign("src/build", true));
   assert.ok(ign("docs/private", true) && !ign("src/docs/private", true));
   assert.ok(!ign("src/index.ts", false));
+});
+
+test("web : page anti-robot de DuckDuckGo", () => {
+  assert.ok(isDdgChallenge('<div class="anomaly-modal__title">Unfortunately, bots use DuckDuckGo too.</div>'));
+  assert.ok(!isDdgChallenge('<a class="result__a" href="https://example.com">Example</a>'));
 });

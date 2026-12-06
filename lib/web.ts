@@ -56,13 +56,24 @@ export function parseDdgLite(html: string): SearchResult[] {
   return out;
 }
 
+/**
+ * Page anti-robot de DuckDuckGo (réponse 202, « anomaly ») : elle arrive dès quelques requêtes
+ * rapprochées. Pure, testée.
+ */
+export const isDdgChallenge = (html: string) => /anomaly-modal|bots use DuckDuckGo|challenge-form/i.test(html);
+
+const DDG_BLOCKED = "DuckDuckGo bloque les recherches automatiques (page anti-robot). Réessaie plus tard, ou vérifie que le SearXNG du compose tourne.";
+
 async function ddg(query: string): Promise<SearchResult[]> {
   const body = new URLSearchParams({ q: query, kl: "fr-fr" });
   const headers = { "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded", Accept: "text/html" };
+  let blocked = false;
   try {
     const r = await fetch("https://html.duckduckgo.com/html/", { method: "POST", body, headers, signal: AbortSignal.timeout(15_000) });
     if (r.ok) {
-      const results = parseDdgHtml(await r.text());
+      const html = await r.text();
+      blocked = isDdgChallenge(html);
+      const results = parseDdgHtml(html);
       if (results.length) return results;
     }
   } catch {
@@ -70,7 +81,11 @@ async function ddg(query: string): Promise<SearchResult[]> {
   }
   const r = await fetch("https://lite.duckduckgo.com/lite/", { method: "POST", body, headers, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`DuckDuckGo ${r.status}`);
-  return parseDdgLite(await r.text());
+  const html = await r.text();
+  const results = parseDdgLite(html);
+  // Rien et une page anti-robot : c'est un blocage, pas une absence de résultats
+  if (!results.length && (blocked || isDdgChallenge(html))) throw new Error(DDG_BLOCKED);
+  return results;
 }
 
 async function searxng(query: string): Promise<SearchResult[]> {
