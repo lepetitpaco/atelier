@@ -27,6 +27,34 @@ title(){ printf '\033[1m%s\033[0m\n' "$*"; }
 
 compose() { docker compose "$@"; }
 
+# Montages en lecture seule pour les chemins liés (ATELIER_MOUNTS dans .env, séparés par « ; »).
+# Docker fixe les montages à la création du container : ce fichier est régénéré à chaque démarrage.
+OVERRIDE=docker-compose.override.yml
+gen_mounts() {
+  local list; list=$(env_get ATELIER_MOUNTS)
+  if [ -z "$list" ]; then rm -f "$OVERRIDE"; return 0; fi
+  {
+    echo "# Généré par scripts/atelier.sh depuis ATELIER_MOUNTS (.env) : ne pas modifier à la main."
+    echo "services:"
+    echo "  atelier:"
+    echo "    volumes:"
+    local IFS=';' entry
+    for entry in $list; do
+      entry=$(echo "$entry" | sed 's/^ *//; s/ *$//')
+      [ -z "$entry" ] && continue
+      entry=${entry//\\//}   # F:\dev\x → F:/dev/x
+      local re='^([A-Za-z]):/?(.*)$'
+      if [[ ! "$entry" =~ $re ]]; then warn "ATELIER_MOUNTS : « $entry » ignoré (chemin Windows complet attendu, ex. F:/)" >&2; continue; fi
+      local letter=${BASH_REMATCH[1],,} rest=${BASH_REMATCH[2]}
+      rest=${rest%/}
+      echo "      - type: bind"
+      echo "        source: \"${BASH_REMATCH[1]^^}:/${rest}\""
+      echo "        target: /host/${letter}${rest:+/$rest}"
+      echo "        read_only: true"
+    done
+  } > "$OVERRIDE"
+}
+
 # exec dans le container. Avec un vrai terminal : mode interactif (la fenêtre Git Bash
 # classique, mintty, n'est pas une console Windows : docker.exe a besoin de winpty).
 # Sans terminal (redirection, script) : -T.
@@ -74,10 +102,10 @@ cmd_check-gpu() {
 }
 
 cmd_build()   { compose build; }
-cmd_rebuild() { compose build --no-cache && compose up -d; }
-cmd_up()      { compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
+cmd_rebuild() { gen_mounts; compose build --no-cache && compose up -d; }
+cmd_up()      { gen_mounts; compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
 cmd_down()    { compose down; }
-cmd_restart() { compose up -d --force-recreate; }
+cmd_restart() { gen_mounts; compose up -d --force-recreate; }
 cmd_logs()    { compose logs -f --tail=150; }
 cmd_ps()      { compose ps; }
 
@@ -264,11 +292,11 @@ cmd_restore() {
   docker run --rm -i -v atelier_atelier_data:/data alpine \
     sh -c "rm -f /data/atelier.db-wal /data/atelier.db-shm && cat > /data/atelier.db" < "$file" \
     || die "Restauration échouée (le container est arrêté : make up)"
-  compose up -d && ok "Restauré"
+  gen_mounts; compose up -d && ok "Restauré"
 }
 
 cmd_update() {
-  git pull --ff-only && compose build --pull && compose up -d && ok "À jour"
+  git pull --ff-only && gen_mounts && compose build --pull && compose up -d && ok "À jour"
 }
 
 cmd_nuke() {

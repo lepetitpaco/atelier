@@ -7,3 +7,4 @@ backups/
 next-env.d.ts
 .DS_Store
 logs/
+docker-compose.override.yml
