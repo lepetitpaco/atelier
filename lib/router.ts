@@ -60,11 +60,13 @@ export function parseRoute(raw: string): Route | null {
 }
 
 /**
- * Faut-il garder le mode précédent de la conversation ? Oui si le nouveau choix vient du modèle (pas
- * d'une règle nette) et redescend en gamme : on évite un rechargement pour un gain douteux. Pure, testée.
+ * Faut-il garder le mode précédent de la conversation ? Oui si le nouveau choix redescend en gamme et
+ * vient du modèle (pas d'une règle nette), ou vise Rapide (un « merci » ne vaut pas deux rechargements).
+ * Pure, testée.
  */
 export function keepPrevious(route: Route, previous: Routable | null): boolean {
-  return !!previous && route.by === "modèle" && RANK[route.mode] < RANK[previous];
+  if (!previous || RANK[route.mode] >= RANK[previous]) return false;
+  return route.by === "modèle" || route.mode === "rapide";
 }
 
 const ROUTER_SCHEMA = {
@@ -96,7 +98,10 @@ export async function routeMessage(text: string, opts: { previousModel?: string 
   const t0 = Date.now();
   const previous = modeOfModel(opts.previousModel);
   const byRule = ruleRoute(text, { hasLinks: opts.hasLinks });
-  if (byRule) return { ...byRule, ms: Date.now() - t0 };
+  if (byRule) {
+    if (keepPrevious(byRule, previous)) return { mode: previous!, reason: "suite de la conversation", by: "suite", suggest: byRule.suggest, ms: Date.now() - t0 };
+    return { ...byRule, ms: Date.now() - t0 };
+  }
   if (!text.trim()) return previous ? { mode: previous, reason: "suite de la conversation", by: "suite", ms: 0 } : { mode: "polyvalent", reason: "par défaut", by: "défaut", ms: 0 };
   try {
     // Le modèle déjà en mémoire (le plus léger), sinon celui du mode Rapide

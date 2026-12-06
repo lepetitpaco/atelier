@@ -281,7 +281,8 @@ test("mode Auto : règles, sortie du modèle, pas de descente en gamme", () => {
   const modelSays = (mode: "rapide" | "reflechi") => ({ mode, reason: "x", by: "modèle" as const });
   assert.ok(keepPrevious(modelSays("rapide"), "reflechi")); // ne redescend pas sur un avis du modèle
   assert.ok(!keepPrevious(modelSays("reflechi"), "rapide")); // monter, oui
-  assert.ok(!keepPrevious({ mode: "rapide", reason: "x", by: "règles" }, "reflechi")); // règle nette : on suit
+  assert.ok(keepPrevious({ mode: "rapide", reason: "x", by: "règles" }, "reflechi")); // « merci » : pas de descente vers Rapide
+  assert.ok(!keepPrevious({ mode: "web", reason: "x", by: "règles" }, "reflechi")); // règle nette (actualité) : on suit
   assert.ok(!keepPrevious(modelSays("rapide"), null));
   assert.deepEqual(ROUTABLE_MODES.length, 6);
 });
