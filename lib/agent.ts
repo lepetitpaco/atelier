@@ -25,6 +25,7 @@ import {
 import { compactConversation, estimateMessages, estimateTokens, historyFor, summaryBlock, trimHistory, usageFor } from "./context";
 import { afterAnswer } from "./background";
 import { recordUsage } from "./usage";
+import { addLink, linkedContext, linksFor, refreshStale } from "./linkstore";
 import type { ChatRequest, RunStats, StreamEvent } from "./types";
 
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
@@ -85,6 +86,15 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   touchConversation(convId);
   yield { type: "start", conversationId: convId, userMessageId, model, mode: mode.id };
 
+  // ── Chemins liés envoyés avec le message (nouvelle conversation) ───────
+  for (const p of (req.links ?? []).slice(0, 20)) {
+    try {
+      await addLink(p, { conversationId: convId });
+    } catch (err) {
+      yield { type: "status", text: (err as Error).message };
+    }
+  }
+
   const controller = new AbortController();
   runs.get(convId)?.abort();
   runs.set(convId, controller);
@@ -107,6 +117,10 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     stats.memoriesUsed = memories.length;
     stats.knowledge = knowledge.sources;
 
+    const links = linksFor(convId, conv.project_id);
+    refreshStale(links);
+    const linked = await linkedContext(links, userText).catch(() => "");
+
     const baseSystem = [
       systemPromptBase(),
       dateLine(),
@@ -115,6 +129,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       project ? `## Projet « ${project.name} »${project.description ? `\n${project.description}` : ""}` : "",
       project?.instructions ? `## Instructions du projet\n${project.instructions}` : "",
       knowledge.text ? `## Fichiers du projet (connaissances)\n${knowledge.text}` : "",
+      linked,
       formatMemoriesForPrompt(memories),
     ]
       .filter(Boolean)
@@ -137,7 +152,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     }
 
     const isFirstExchange = getMessages(convId).filter((m) => m.role === "assistant").length === 0;
-    const tools = toolSpecs(webEnabled);
+    const tools = toolSpecs(webEnabled, links.length > 0);
     let firstToken = true;
 
     for (let step = 0; step <= mode.maxToolSteps; step++) {
@@ -210,7 +225,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         const name = call.function?.name ?? "?";
         const args = parseToolArgs(call.function?.arguments);
         yield { type: "tool_call", id, name, args };
-        const result = await runTool(name, args, { conversationId: convId, projectId: conv.project_id, webEnabled });
+        const result = await runTool(name, args, { conversationId: convId, projectId: conv.project_id, webEnabled, links });
         log.tools.push(name);
         if (result.error) log.toolErrors++;
         insertMessage({

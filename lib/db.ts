@@ -160,6 +160,37 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX system_log_at ON system_log(at);
   `,
+  // v3 — chemins liés (fichiers ou dossiers de la machine lus sur place, voir lib/links.ts)
+  `
+  CREATE TABLE links (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id       TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    conversation_id  TEXT REFERENCES conversations(id) ON DELETE CASCADE,
+    path             TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending',
+    error            TEXT,
+    file_count       INTEGER NOT NULL DEFAULT 0,
+    chunk_count      INTEGER NOT NULL DEFAULT 0,
+    skipped          INTEGER NOT NULL DEFAULT 0,
+    indexed_at       TEXT,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    CHECK ((project_id IS NULL) <> (conversation_id IS NULL))
+  );
+  CREATE INDEX links_project ON links(project_id);
+  CREATE INDEX links_conversation ON links(conversation_id);
+
+  CREATE TABLE link_chunks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    link_id    INTEGER NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    rel_path   TEXT NOT NULL,
+    mtime_ms   INTEGER NOT NULL,
+    idx        INTEGER NOT NULL,
+    content    TEXT NOT NULL,
+    embedding  BLOB
+  );
+  CREATE INDEX link_chunks_file ON link_chunks(link_id, rel_path);
+  `,
 ];
 
 function migrate(db: DB) {

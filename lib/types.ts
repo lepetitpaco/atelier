@@ -38,6 +38,8 @@ export type ChatRequest = {
   web?: boolean;
   regenerateFrom?: number;
   editMessageId?: number;
+  /** Chemins à lier à la conversation avant de répondre (nouvelle conversation). */
+  links?: string[];
 };
 
 export type UiToolEvent = {

@@ -13,6 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
+import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
 import { detectAnomalies, median, parseMeminfo, scriptLeak, systemWarnings } from "./watch";
 
 test("vecteurs : aller-retour BLOB et cosinus", () => {
@@ -197,4 +198,39 @@ test("surveillance : caractères chinois glissés dans une réponse en français
   assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
   assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
   assert.ok(scriptLeak("Bonjour", "Salut 你好"));
+});
+
+test("chemins liés : conversion, confinement et fichiers sensibles", () => {
+  assert.equal(toContainerPath("F:\\dev\\homedash\\src"), "/host/f/dev/homedash/src");
+  assert.equal(toContainerPath('"C:\\Users\\Paco\\Documents\\"'), "/host/c/Users/Paco/Documents");
+  assert.equal(toContainerPath("f:/dev/x.ts"), "/host/f/dev/x.ts");
+  assert.equal(toContainerPath("/host/f/dev"), "/host/f/dev");
+  assert.equal(toContainerPath("F:\\"), null); // racine d'un disque : refusée (trop large)
+  assert.equal(toContainerPath("F:\\dev\\..\\Windows"), null);
+  assert.equal(toContainerPath("dev\\x"), null);
+  assert.equal(toContainerPath("/etc/passwd"), null);
+  assert.equal(toContainerPath("/host/../etc"), null);
+  assert.equal(toHostPath("/host/f/dev/homedash"), "F:\\dev\\homedash");
+
+  assert.ok(isWithin("/host/f/dev/a/b.ts", "/host/f/dev/a"));
+  assert.ok(isWithin("/host/f/dev/a", "/host/f/dev/a"));
+  assert.ok(!isWithin("/host/f/dev/ab/x", "/host/f/dev/a"));
+
+  for (const p of ["/host/c/Users/Paco/.ssh/id_ed25519", "/host/f/p/.env", "/host/f/p/.env.local", "/host/f/p/cert.pem", "/host/c/Users/Paco/AppData/Roaming/x", "/host/f/p/.git/config", "/host/f/p/id_rsa.pub", "/host/c/Users/Paco/.config/gh/hosts.yml"]) {
+    assert.ok(isSensitive(p), p);
+  }
+  assert.ok(isSensitive("/host/f/p/.env.production"));
+  for (const p of ["/host/f/dev/atelier/lib/links.ts", "/host/f/dev/.env.example.md", "/host/f/dev/.env.example", "/host/f/dev/.env.sample", "/host/f/notes/env.md", "/host/f/dev/keys.ts"]) {
+    assert.equal(isSensitive(p), null, p);
+  }
+  assert.ok(isBinaryName("photo.JPG") && isBinaryName("app.exe") && !isBinaryName("main.py"));
+  assert.ok(isIgnoredDir("node_modules") && isIgnoredDir("AppData") && !isIgnoredDir("src"));
+
+  const ign = gitignoreMatcher("# commentaire\nnode_modules/\n*.log\n/build\ndocs/private/\n!garde.log\n");
+  assert.ok(ign("node_modules", true));
+  assert.ok(!ign("node_modules", false));
+  assert.ok(ign("logs/app.log", false));
+  assert.ok(ign("build", true) && !ign("src/build", true));
+  assert.ok(ign("docs/private", true) && !ign("src/docs/private", true));
+  assert.ok(!ign("src/index.ts", false));
 });

@@ -3,13 +3,18 @@ import type { ToolSpec } from "./ollama";
 import { webSearch, fetchPage } from "./web";
 import { searchHistory } from "./history";
 import { addMemory, searchMemories } from "./memory";
+import { toHostPath } from "./links";
+import { listTree, readLines, resolveAllowed, searchLinked, type Link } from "./linkstore";
+import path from "node:path/posix";
 
-export type ToolContext = { conversationId: string; projectId: string | null; webEnabled: boolean };
+export type ToolContext = { conversationId: string; projectId: string | null; webEnabled: boolean; links?: Link[] };
 export type ToolResult = { content: string; summary: string; data?: unknown; error?: boolean };
 
 type ToolDef = {
   spec: ToolSpec;
   needsWeb?: boolean;
+  /** Seulement si un fichier ou dossier est lié (lib/links.ts). */
+  needsLinks?: boolean;
   run: (args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult>;
 };
 
@@ -147,11 +152,102 @@ const TOOLS: Record<string, ToolDef> = {
       };
     },
   },
+
+  list_files: {
+    needsLinks: true,
+    spec: {
+      type: "function",
+      function: {
+        name: "list_files",
+        description: "Liste le contenu d'un dossier lié par l'utilisateur (arborescence). Sans chemin : la liste de ce qui est lié.",
+        parameters: {
+          type: "object",
+          properties: {
+            path: { type: "string", description: "Chemin complet (ex. F:\\dev\\projet\\src) ou relatif au dossier lié" },
+            depth: { type: "integer", description: "Profondeur, 1 à 4, défaut 2" },
+          },
+        },
+      },
+    },
+    async run(args, ctx) {
+      const links = ctx.links ?? [];
+      const requested = str(args.path, 1000);
+      if (!requested) {
+        return {
+          content: links.map((l) => `- ${l.display} (${l.kind === "dir" ? "dossier" : "fichier"})`).join("\n"),
+          summary: `${links.length} lien(s)`,
+        };
+      }
+      const r = await resolveAllowed(requested, links);
+      if ("error" in r) return { content: r.error, summary: r.error, error: true };
+      const tree = await listTree(r.path, num(args.depth, 2, 1, 4));
+      return { content: `${toHostPath(r.path)}\n${tree}`, summary: toHostPath(r.path), data: { path: toHostPath(r.path) } };
+    },
+  },
+
+  read_file: {
+    needsLinks: true,
+    spec: {
+      type: "function",
+      function: {
+        name: "read_file",
+        description: "Lit un fichier texte ou code lié par l'utilisateur, avec numéros de ligne. 400 lignes max par appel : utilise start_line/end_line pour la suite.",
+        parameters: {
+          type: "object",
+          properties: {
+            path: { type: "string", description: "Chemin complet ou relatif au dossier lié" },
+            start_line: { type: "integer", description: "Première ligne (1 par défaut)" },
+            end_line: { type: "integer", description: "Dernière ligne" },
+          },
+          required: ["path"],
+        },
+      },
+    },
+    async run(args, ctx) {
+      const r = await resolveAllowed(str(args.path, 1000), ctx.links ?? []);
+      if ("error" in r) return { content: r.error, summary: r.error, error: true };
+      const start = args.start_line === undefined ? undefined : num(args.start_line, 1, 1, 10_000_000);
+      const end = args.end_line === undefined ? undefined : num(args.end_line, 1, 1, 10_000_000);
+      const out = await readLines(r.path, start, end);
+      const shown = toHostPath(r.path);
+      const more = out.cut ? `\n[… lignes ${out.to + 1} à ${out.total} non montrées : relis avec start_line=${out.to + 1}]` : "";
+      return {
+        content: `${shown} (lignes ${out.from}-${out.to} sur ${out.total})\n${out.text}${more}`,
+        summary: `${path.basename(r.path)} · ${out.from}-${out.to}/${out.total}`,
+        data: { path: shown, from: out.from, to: out.to, total: out.total },
+      };
+    },
+  },
+
+  search_files: {
+    needsLinks: true,
+    spec: {
+      type: "function",
+      function: {
+        name: "search_files",
+        description: "Cherche dans les fichiers liés (par le sens et par mot, chemins et contenu). Pour trouver où se trouve quelque chose avant de le lire.",
+        parameters: { type: "object", properties: { query: { type: "string", description: "Mot, identifiant ou description" } }, required: ["query"] },
+      },
+    },
+    async run(args, ctx) {
+      const query = str(args.query, 300);
+      if (!query) return { content: "Erreur : requête vide.", summary: "requête vide", error: true };
+      const hits = await searchLinked(query, ctx.links ?? [], 8);
+      if (!hits.length) return { content: `Rien trouvé pour « ${query} » (l'indexation est peut-être en cours).`, summary: "rien trouvé", data: { query } };
+      return {
+        content: hits
+          .map((h) => `### ${toHostPath(path.join(h.link.kind === "dir" ? h.link.path : path.dirname(h.link.path), h.rel))}\n${h.content.slice(0, 1200)}`)
+          .join("\n\n"),
+        summary: `${hits.length} passages`,
+        data: { query, files: [...new Set(hits.map((h) => h.rel))] },
+      };
+    },
+  },
 };
 
-export function toolSpecs(webEnabled: boolean): ToolSpec[] {
+export function toolSpecs(webEnabled: boolean, hasLinks = false): ToolSpec[] {
   return Object.values(TOOLS)
-    .filter((t) => webEnabled || !t.needsWeb)
+    .filter((t) => (webEnabled || !t.needsWeb) && (hasLinks || !t.needsLinks))
     .map((t) => t.spec);
 }
 
@@ -173,6 +269,7 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolContext):
   const def = TOOLS[name];
   if (!def) return { content: `Outil inconnu : ${name}`, summary: "outil inconnu", error: true };
   if (def.needsWeb && !ctx.webEnabled) return { content: "Le web est désactivé pour ce message.", summary: "web coupé", error: true };
+  if (def.needsLinks && !ctx.links?.length) return { content: "Aucun fichier ni dossier n'est lié à cette conversation.", summary: "rien de lié", error: true };
   try {
     return await def.run(parseToolArgs(rawArgs), ctx);
   } catch (err) {
