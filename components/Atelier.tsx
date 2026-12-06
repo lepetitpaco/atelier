@@ -377,7 +377,7 @@ export function Atelier() {
             </label>
           )}
           {active && (
-            <a className="icon-btn" href={`/api/conversations/${active.id}/export`} title="Exporter en Markdown">
+            <a className="icon-btn hide-sm" href={`/api/conversations/${active.id}/export`} title="Exporter en Markdown">
               <Download size={15} />
             </a>
           )}

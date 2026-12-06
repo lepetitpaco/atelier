@@ -157,6 +157,7 @@ export function Thread({
   }
 
   return (
+    <div className="thread-wrap">
     <div className="thread" ref={box} onScroll={onScroll}>
       <div className="thread-inner">
         {turns.map((t) => {
@@ -262,6 +263,7 @@ export function Thread({
         )}
         <div ref={end} className="thread-end" />
       </div>
+    </div>
       {showDown && (
         <button
           type="button"

@@ -843,6 +843,13 @@ button.conv-row {
 }
 
 /* ── Fil de discussion ──────────────────────────────────────────────────── */
+.thread-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
 .thread {
   flex: 1;
   overflow-y: auto;
@@ -1002,10 +1009,10 @@ button.conv-row {
   }
 }
 .scroll-down {
-  position: sticky;
+  position: absolute;
   bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 18px;
+  z-index: 4;
   display: grid;
   place-items: center;
   width: 36px;
@@ -1987,7 +1994,8 @@ button.conv-row {
   }
 }
 @media (pointer: coarse) {
-  .conv-actions,
+  /* au doigt : actions visibles seulement sur la conversation ouverte, pour laisser la place aux titres */
+  .conv-row.active .conv-actions,
   .msg-actions {
     display: flex;
     opacity: 1;
