@@ -12,7 +12,7 @@ export BACKUP_DIR ?= backups
 
 .DEFAULT_GOAL := help
 .PHONY: help install init check-docker check-gpu build rebuild up down restart logs ps status \
-	pack pull rm-model models gpu warmup open shell db backup restore reindex update nuke
+	pack pull rm-model models gpu warmup open shell db usage usage-export backup restore reindex update nuke
 
 help: ## Affiche cette aide
 	$(RUN) help
@@ -90,6 +90,12 @@ db: ## Console SQLite (conversations, mémoire, projets)
 
 reindex: ## Recalcule les embeddings (après un changement d'EMBED_MODEL)
 	$(RUN) reindex
+
+usage: ## Résumé de l'utilisation : modes, vitesses, alertes, RAM (DAYS=30)
+	$(RUN) usage $(DAYS)
+
+usage-export: ## Exporte tout le journal d'utilisation → logs/usage_….json
+	$(RUN) usage-export
 
 # ── Données ───────────────────────────────────────────────────────────────────
 

@@ -8,6 +8,8 @@ export async function register() {
   db();
   const { warmup } = await import("./lib/warmup");
   const { resumePending } = await import("./lib/pulls");
+  const { startSystemWatch } = await import("./lib/usage");
+  startSystemWatch();
   // Laisse Ollama finir de démarrer, puis reprend et précharge sans bloquer le serveur.
   setTimeout(() => {
     try {

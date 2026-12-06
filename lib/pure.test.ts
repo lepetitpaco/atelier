@@ -13,6 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
+import { detectAnomalies, median, parseMeminfo, systemWarnings } from "./watch";
 
 test("vecteurs : aller-retour BLOB et cosinus", () => {
   const v = [0.1, -0.5, 2];
@@ -161,4 +162,29 @@ test("export : markdown et nom de fichier", () => {
   assert.match(md, /### Toi\n\nBonjour/);
   assert.match(md, /outil `web_search` : 3 résultats/);
   assert.equal(exportFileName("Été 2026 : bilan !"), "Ete-2026-bilan.md");
+});
+
+test("surveillance : mémoire, médiane et lenteurs anormales", () => {
+  const meminfo = "MemTotal:       41077044 kB\nMemFree:         1000000 kB\nMemAvailable:   20480000 kB\nSwapTotal:      10485760 kB\nSwapFree:        9437184 kB\n";
+  assert.deepEqual(parseMeminfo(meminfo), { ramTotalMb: 40114, ramAvailableMb: 20000, swapUsedMb: 1024 });
+  assert.equal(median([3, 1, 2]), 2);
+  assert.equal(median([4, 1, 3, 2]), 2.5);
+  assert.equal(median([]), undefined);
+
+  const base = { samples: 10, tokensPerSecond: 70, gpuPercent: 100, loadMs: 5000 };
+  const normal = { model: "m", status: "ok" as const, tokensPerSecond: 68, outputTokens: 300, loadMs: 4800, firstTokenMs: 5200, promptTokens: 2000, gpuPercent: 100 };
+  assert.deepEqual(detectAnomalies(normal, base), []);
+  const slow = detectAnomalies({ ...normal, tokensPerSecond: 30, loadMs: 20000, firstTokenMs: 21000, gpuPercent: 60 }, base);
+  assert.equal(slow.length, 3);
+  assert.match(slow[0], /génération lente/);
+  // Pas assez d'historique : rien sur la vitesse
+  assert.deepEqual(detectAnomalies({ ...normal, tokensPerSecond: 10 }, { ...base, samples: 2 }), []);
+  // Réponse trop courte pour juger la vitesse
+  assert.deepEqual(detectAnomalies({ ...normal, tokensPerSecond: 10, outputTokens: 20 }, base), []);
+  assert.match(detectAnomalies({ ...normal, firstTokenMs: 60_000 }, base)[0], /premier jeton/);
+  assert.match(detectAnomalies({ ...normal, gpuPercent: 0 }, { ...base, samples: 0 })[0], /CPU/);
+
+  const sys = { ramTotalMb: 40000, ramAvailableMb: 1500, swapUsedMb: 2048, gpuTemp: 88 };
+  assert.equal(systemWarnings(sys).length, 3);
+  assert.deepEqual(systemWarnings({ ramTotalMb: 40000, ramAvailableMb: 20000, swapUsedMb: 0, gpuTemp: 60 }), []);
 });

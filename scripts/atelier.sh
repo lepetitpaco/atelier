@@ -167,6 +167,81 @@ cmd_db() {
 
 cmd_reindex() { need_running; curl -fsS -X POST "$URL/api/maintenance/reindex?all=1" && echo; }
 
+# Résumé du journal d'utilisation (usage_log + system_log) sur les DAYS derniers jours
+cmd_usage() {
+  need_running
+  compose exec -T -e DAYS="${1:-30}" "$SVC" node --input-type=module - <<'JS' || die "Lecture du journal impossible"
+import { createRequire } from "node:module";
+const D = createRequire("/app/")("/app/node_modules/better-sqlite3");
+const db = new D("/data/atelier.db", { readonly: true });
+const days = Number(process.env.DAYS) || 30;
+const since = `-${days} days`;
+const W = `at >= strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`;
+const med = (xs) => { const v = xs.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+const s = (ms) => (ms == null ? "—" : `${(ms / 1000).toFixed(1)} s`);
+const title = (t) => console.log(`\n\x1b[1m${t}\x1b[0m`);
+const runs = db.prepare(`SELECT * FROM usage_log WHERE ${W} ORDER BY id`).all(since);
+console.log(`\x1b[1;33mATELIER\x1b[0m — utilisation sur ${days} jours : ${runs.length} réponses`);
+if (!runs.length) process.exit(0);
+
+title("Par mode et modèle");
+const groups = new Map();
+for (const r of runs) { const k = `${r.mode} · ${r.model}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+console.table([...groups].map(([k, rs]) => ({
+  "mode · modèle": k,
+  réponses: rs.length,
+  "tok/s": med(rs.map((r) => r.tokens_per_second)),
+  "1er jeton": s(med(rs.map((r) => r.first_token_ms))),
+  durée: s(med(rs.map((r) => r.duration_ms))),
+  "% GPU": med(rs.map((r) => r.gpu_percent)),
+  interrompues: rs.filter((r) => r.status === "interrupted").length,
+  erreurs: rs.filter((r) => r.status === "error").length,
+  alertes: rs.filter((r) => r.warnings).length,
+})));
+
+const tools = new Map();
+for (const r of runs) for (const t of JSON.parse(r.tools ?? "[]")) tools.set(t, (tools.get(t) ?? 0) + 1);
+if (tools.size) { title("Outils appelés"); console.table(Object.fromEntries([...tools].sort((a, b) => b[1] - a[1]))); }
+
+const warned = runs.filter((r) => r.warnings).slice(-15);
+if (warned.length) {
+  title("Dernières alertes");
+  for (const r of warned) console.log(`  ${r.at.slice(0, 16).replace("T", " ")}  ${r.model} (${r.mode}) : ${JSON.parse(r.warnings).join(" · ")}`);
+}
+const errors = runs.filter((r) => r.status === "error").slice(-10);
+if (errors.length) {
+  title("Dernières erreurs");
+  for (const r of errors) console.log(`  ${r.at.slice(0, 16).replace("T", " ")}  ${r.model} (${r.mode}) : ${r.error}`);
+}
+
+const sys = db.prepare(`SELECT * FROM system_log WHERE ${W}`).all(since);
+if (sys.length) {
+  title(`Machine (${sys.length} relevés, RAM vue de WSL)`);
+  const min = (k) => Math.min(...sys.map((r) => r[k] ?? Infinity));
+  const max = (k) => Math.max(...sys.map((r) => r[k] ?? -Infinity));
+  console.log(`  RAM disponible : min ${min("ram_available_mb")} Mo · médiane ${med(sys.map((r) => r.ram_available_mb))} Mo sur ${sys[0].ram_total_mb} Mo`);
+  console.log(`  Swap utilisé max : ${max("swap_used_mb")} Mo · VRAM max : ${max("vram_used_mb")} / ${sys[0].vram_total_mb} Mo · GPU max : ${max("gpu_temp")} °C`);
+  const sw = sys.filter((r) => r.warnings).length;
+  if (sw) console.log(`  ⚠ ${sw} relevés avec alerte (make usage-export pour le détail)`);
+}
+JS
+}
+
+# Export complet du journal en JSON (pour l'analyser à part)
+cmd_usage-export() {
+  need_running
+  mkdir -p logs
+  local f; f="logs/usage_$(date +%Y%m%d_%H%M%S).json"
+  compose exec -T "$SVC" node --input-type=module - > "$f" <<'JS' || die "Export impossible"
+import { createRequire } from "node:module";
+const D = createRequire("/app/")("/app/node_modules/better-sqlite3");
+const db = new D("/data/atelier.db", { readonly: true });
+const all = (t) => db.prepare(`SELECT * FROM ${t} ORDER BY id`).all();
+process.stdout.write(JSON.stringify({ exportedAt: new Date().toISOString(), usage: all("usage_log"), system: all("system_log") }, null, 1));
+JS
+  ok "Journal exporté : $f"
+}
+
 cmd_backup() {
   need_running
   local f; f="atelier_$(date +%Y%m%d_%H%M%S).db"

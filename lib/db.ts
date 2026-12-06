@@ -105,6 +105,61 @@ const MIGRATIONS: string[] = [
     value  TEXT NOT NULL
   );
   `,
+  // v2 — journal d'utilisation : une ligne par réponse, sans le contenu des messages.
+  // Pas de clé étrangère : le journal survit à la suppression des conversations.
+  `
+  CREATE TABLE usage_log (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    at                 TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    conversation_id    TEXT,
+    project_id         TEXT,
+    kind               TEXT NOT NULL,
+    mode               TEXT NOT NULL,
+    model              TEXT NOT NULL,
+    model_overridden   INTEGER NOT NULL DEFAULT 0,
+    think              INTEGER NOT NULL DEFAULT 0,
+    web                INTEGER NOT NULL DEFAULT 0,
+    status             TEXT NOT NULL,
+    error              TEXT,
+    user_chars         INTEGER,
+    answer_chars       INTEGER,
+    prompt_tokens      INTEGER,
+    output_tokens      INTEGER,
+    tokens_per_second  REAL,
+    first_token_ms     INTEGER,
+    load_ms            INTEGER,
+    duration_ms        INTEGER,
+    gpu_percent        INTEGER,
+    context_percent    INTEGER,
+    steps              INTEGER,
+    tools              TEXT,
+    tool_errors        INTEGER,
+    memories_used      INTEGER,
+    compacted          INTEGER NOT NULL DEFAULT 0,
+    ram_available_mb   INTEGER,
+    swap_used_mb       INTEGER,
+    vram_used_mb       INTEGER,
+    warnings           TEXT
+  );
+  CREATE INDEX usage_log_at ON usage_log(at);
+  CREATE INDEX usage_log_model ON usage_log(model, status);
+
+  -- État de la machine toutes les 5 minutes (vu du container : RAM de la VM WSL)
+  CREATE TABLE system_log (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    at                TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    ram_total_mb      INTEGER,
+    ram_available_mb  INTEGER,
+    swap_used_mb      INTEGER,
+    vram_used_mb      INTEGER,
+    vram_total_mb     INTEGER,
+    gpu_util          INTEGER,
+    gpu_temp          INTEGER,
+    loaded            TEXT,
+    warnings          TEXT
+  );
+  CREATE INDEX system_log_at ON system_log(at);
+  `,
 ];
 
 function migrate(db: DB) {

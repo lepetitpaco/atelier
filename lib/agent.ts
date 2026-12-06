@@ -24,6 +24,7 @@ import {
 } from "./conversations";
 import { compactConversation, estimateMessages, estimateTokens, historyFor, summaryBlock, trimHistory, usageFor } from "./context";
 import { afterAnswer } from "./background";
+import { recordUsage } from "./usage";
 import type { ChatRequest, RunStats, StreamEvent } from "./types";
 
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
@@ -94,6 +95,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   const stats: RunStats = { model, mode: mode.id, outputTokens: 0 };
   let lastAnswer = "";
   let lastMessageId: number | null = null;
+  // Pour le journal d'utilisation (lib/usage.ts)
+  const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined };
 
   try {
     // ── Contexte fixe de la réponse ──────────────────────────────────────
@@ -119,11 +122,15 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
 
     // ── Compactage automatique si le contexte déborde ────────────────────
     const usage = usageFor(convId, estimateTokens(baseSystem));
+    log.contextPercent = usage.percent;
     if (usage.percent >= config.autoCompactPercent) {
       yield { type: "status", text: "Compactage de la conversation…" };
       try {
         const r = await compactConversation(convId, model);
-        if (r) yield { type: "compacted", count: r.compacted };
+        if (r) {
+          log.compacted = true;
+          yield { type: "compacted", count: r.compacted };
+        }
       } catch (err) {
         console.warn("[atelier] compactage auto impossible :", (err as Error).message);
       }
@@ -139,6 +146,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       const budget = config.contextTokens - estimateTokens(system) - 2048; // marge pour la réponse
       const messages: OllamaMessage[] = [{ role: "system", content: system }, ...trimHistory(hist, Math.max(2048, budget))];
       const allowTools = step < mode.maxToolSteps;
+      log.steps = step + 1;
 
       let text = "";
       let thinking = "";
@@ -178,6 +186,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         }
       } catch (err) {
         if (controller.signal.aborted) {
+          log.status = "interrupted";
+          log.answerChars = text.length;
           const saved = insertMessage({ conversationId: convId, role: "assistant", content: text, thinking, model, status: "interrupted" });
           stats.durationMs = Date.now() - started;
           setMessageStats(saved.id, stats);
@@ -191,6 +201,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       const saved = insertMessage({ conversationId: convId, role: "assistant", content: text, thinking, toolCalls: calls, model });
       lastMessageId = saved.id;
       if (text.trim()) lastAnswer = text;
+      log.answerChars = lastAnswer.length;
       if (!calls.length) break;
       yield { type: "step", messageId: saved.id };
 
@@ -200,6 +211,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         const args = parseToolArgs(call.function?.arguments);
         yield { type: "tool_call", id, name, args };
         const result = await runTool(name, args, { conversationId: convId, projectId: conv.project_id, webEnabled });
+        log.tools.push(name);
+        if (result.error) log.toolErrors++;
         insertMessage({
           conversationId: convId,
           role: "tool",
@@ -211,6 +224,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         if (controller.signal.aborted) break;
       }
       if (controller.signal.aborted) {
+        log.status = "interrupted";
         stats.durationMs = Date.now() - started;
         yield { type: "done", messageId: lastMessageId, stats, interrupted: true, context: usageFor(convId, estimateTokens(baseSystem)) };
         return;
@@ -226,10 +240,39 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     yield { type: "done", messageId: lastMessageId, stats, context: usageFor(convId, estimateTokens(baseSystem)) };
     afterAnswer({ conversationId: convId, projectId: conv.project_id, model, userText, answerText: lastAnswer, isFirstExchange });
   } catch (err) {
+    log.status = "error";
+    log.error = (err as Error).message || String(err);
     yield { type: "error", message: humanError(err as Error, model) };
   } finally {
     clientSignal.removeEventListener("abort", onClientAbort);
     if (runs.get(convId) === controller) runs.delete(convId);
+    void recordUsage({
+      conversationId: convId,
+      projectId: conv.project_id,
+      kind: req.regenerateFrom ? "regenerate" : req.editMessageId ? "edit" : "message",
+      mode: mode.id,
+      model,
+      modelOverridden: model !== mode.model,
+      think: mode.think,
+      web: webEnabled,
+      status: log.status,
+      error: log.error,
+      userChars: userText.length,
+      answerChars: log.answerChars,
+      promptTokens: stats.promptTokens,
+      outputTokens: stats.outputTokens,
+      tokensPerSecond: stats.tokensPerSecond,
+      firstTokenMs: stats.firstTokenMs,
+      loadMs: stats.loadMs,
+      durationMs: stats.durationMs ?? Date.now() - started,
+      gpuPercent: stats.gpuPercent,
+      contextPercent: log.contextPercent,
+      steps: log.steps,
+      tools: log.tools,
+      toolErrors: log.toolErrors,
+      memoriesUsed: stats.memoriesUsed,
+      compacted: log.compacted,
+    });
   }
 }
 
