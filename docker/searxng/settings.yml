@@ -1,0 +1,27 @@
+# SearXNG pour Atelier : métamoteur interrogé seulement par le container atelier, sur le réseau
+# interne du compose (aucun port ouvert sur la machine). Tout le reste vient des réglages par défaut
+# de SearXNG. La clé secrète vient de SEARXNG_SECRET (.env, générée par make init).
+use_default_settings: true
+
+general:
+  instance_name: "Atelier"
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "auto"
+  # json : format lu par lib/web.ts
+  formats:
+    - html
+    - json
+
+server:
+  # Instance privée : pas de limiteur (il bloquerait Atelier, son seul client), pas de proxy d'images
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "GET"
+
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 8.0

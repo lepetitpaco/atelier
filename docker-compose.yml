@@ -1,4 +1,4 @@
-# ─── Atelier — un seul container, GPU obligatoire ─────────────────────────────
+# ─── Atelier — un container (Ollama + interface + SQLite) + SearXNG, GPU obligatoire ──
 # Windows 11 + Docker Desktop (WSL2) + NVIDIA. Passer par le Makefile : `make help`.
 #
 #   http://localhost:3333   → interface
@@ -17,6 +17,11 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # SearXNG du compose par défaut ; une URL dans .env le remplace (DuckDuckGo reste le repli)
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+    depends_on:
+      - searxng
     volumes:
       - atelier_data:/data            # base SQLite (conversations, mémoire, projets) + logs
       - atelier_models:/root/.ollama  # modèles téléchargés
@@ -27,6 +32,24 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+    restart: unless-stopped
+
+  # Métamoteur pour la recherche web (DuckDuckGo seul bloque les requêtes automatiques dès la
+  # 2e recherche). Joignable seulement par atelier, sur le réseau interne : aucun port publié.
+  searxng:
+    image: searxng/searxng:2026.12.6-8db8dcca1
+    container_name: atelier-searxng
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}   # générée dans .env par make init / make up
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     restart: unless-stopped
 
 volumes:

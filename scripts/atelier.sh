@@ -27,6 +27,22 @@ title(){ printf '\033[1m%s\033[0m\n' "$*"; }
 
 compose() { docker compose "$@"; }
 
+# Clé secrète du SearXNG du compose : générée une fois dans .env si absente, jamais affichée.
+ensure_secret() {
+  [ -f .env ] || return 0
+  [ -n "$(env_get SEARXNG_SECRET)" ] && return 0
+  local key; key=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  if grep -q '^SEARXNG_SECRET=' .env; then
+    awk -v k="$key" '/^SEARXNG_SECRET=/{print "SEARXNG_SECRET=" k; next} {print}' .env > .env.tmp && mv .env.tmp .env
+  else
+    printf '\n# Clé secrète du SearXNG du compose (générée)\nSEARXNG_SECRET=%s\n' "$key" >> .env
+  fi
+  ok "Clé SearXNG générée dans .env"
+}
+
+# Avant chaque démarrage : clé SearXNG et montages à jour
+prepare() { ensure_secret && gen_mounts; }
+
 # Montages en lecture seule pour les chemins liés (ATELIER_MOUNTS dans .env, séparés par « ; »).
 # Docker fixe les montages à la création du container : ce fichier est régénéré à chaque démarrage.
 OVERRIDE=docker-compose.override.yml
@@ -86,6 +102,7 @@ cmd_help() {
 
 cmd_init() {
   if [ -f .env ]; then ok ".env existe déjà"; else cp .env.example .env && ok ".env créé"; fi
+  ensure_secret
 }
 
 cmd_check-docker() {
@@ -101,11 +118,11 @@ cmd_check-gpu() {
   ok "GPU visible par Docker : $name"
 }
 
-cmd_build()   { compose build; }
-cmd_rebuild() { gen_mounts; compose build --no-cache && compose up -d; }
-cmd_up()      { gen_mounts; compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
+cmd_build()   { prepare; compose build; }
+cmd_rebuild() { prepare; compose build --no-cache && compose up -d; }
+cmd_up()      { prepare; compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
 cmd_down()    { compose down; }
-cmd_restart() { gen_mounts; compose up -d --force-recreate; }
+cmd_restart() { prepare; compose up -d --force-recreate; }
 cmd_logs()    { compose logs -f --tail=150; }
 cmd_ps()      { compose ps; }
 
@@ -292,11 +309,11 @@ cmd_restore() {
   docker run --rm -i -v atelier_atelier_data:/data alpine \
     sh -c "rm -f /data/atelier.db-wal /data/atelier.db-shm && cat > /data/atelier.db" < "$file" \
     || die "Restauration échouée (le container est arrêté : make up)"
-  gen_mounts; compose up -d && ok "Restauré"
+  prepare; compose up -d && ok "Restauré"
 }
 
 cmd_update() {
-  git pull --ff-only && gen_mounts && compose build --pull && compose up -d && ok "À jour"
+  git pull --ff-only && prepare && compose build --pull && compose up -d && ok "À jour"
 }
 
 cmd_nuke() {
