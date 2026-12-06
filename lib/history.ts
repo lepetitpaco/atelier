@@ -65,7 +65,7 @@ const SELECT = `SELECT m.id AS message_id, m.conversation_id, c.title AS convers
 
 export async function searchHistory(
   query: string,
-  opts: { limit?: number; excludeConversationId?: string; projectId?: string | null } = {},
+  opts: { limit?: number; excludeConversationId?: string; onlyConversationId?: string; projectId?: string | null } = {},
 ): Promise<HistoryHit[]> {
   const term = query.trim();
   if (!term) return [];
@@ -75,6 +75,11 @@ export async function searchHistory(
   if (opts.excludeConversationId) {
     filters.push("m.conversation_id <> ?");
     params.push(opts.excludeConversationId);
+  }
+  // #16 : chercher dans la conversation en cours (y compris sa partie compactée)
+  if (opts.onlyConversationId) {
+    filters.push("m.conversation_id = ?");
+    params.push(opts.onlyConversationId);
   }
   if (opts.projectId) {
     filters.push("c.project_id = ?");

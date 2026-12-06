@@ -3,6 +3,7 @@ import type { ToolSpec } from "./ollama";
 import { webSearch, fetchPage } from "./web";
 import { searchHistory } from "./history";
 import { addMemory, searchMemories } from "./memory";
+import { db } from "./db";
 import { toHostPath } from "./links";
 import { listTree, readLines, resolveAllowed, searchLinked, type Link } from "./linkstore";
 import path from "node:path/posix";
@@ -80,12 +81,14 @@ const TOOLS: Record<string, ToolDef> = {
       type: "function",
       function: {
         name: "search_history",
-        description: "Cherche dans les conversations passées de l'utilisateur (mots-clés et sens). Quand il fait référence à un échange précédent.",
+        description:
+          "Cherche dans les conversations passées de l'utilisateur (mots-clés et sens). Avec this_conversation: true, cherche un passage ancien de la conversation en cours (utile quand il ne t'est plus envoyé).",
         parameters: {
           type: "object",
           properties: {
             query: { type: "string", description: "Sujet ou mots-clés" },
             this_project_only: { type: "boolean", description: "Limiter au projet en cours" },
+            this_conversation: { type: "boolean", description: "Chercher dans la conversation en cours plutôt que dans les autres" },
           },
           required: ["query"],
         },
@@ -93,11 +96,21 @@ const TOOLS: Record<string, ToolDef> = {
     },
     async run(args, ctx) {
       const query = str(args.query, 300);
+      const own = args.this_conversation === true;
       const hits = await searchHistory(query, {
         limit: 8,
-        excludeConversationId: ctx.conversationId,
-        projectId: args.this_project_only === true ? ctx.projectId : undefined,
+        ...(own ? { onlyConversationId: ctx.conversationId } : { excludeConversationId: ctx.conversationId }),
+        projectId: !own && args.this_project_only === true ? ctx.projectId : undefined,
       });
+      if (own && hits.length) {
+        // Passages de cette conversation : un extrait plus long que dans les autres conversations
+        const full = (id: number) => (db().prepare(`SELECT content FROM messages WHERE id = ?`).get(id) as { content: string } | undefined)?.content ?? "";
+        return {
+          content: hits.map((h) => `- [message ${h.message_id}, ${h.role === "user" ? "utilisateur" : "assistant"}] ${full(h.message_id).slice(0, 1500)}`).join("\n\n"),
+          summary: `${hits.length} passages de cette conversation`,
+          data: { query, hits },
+        };
+      }
       if (!hits.length) return { content: `Rien dans l'historique pour « ${query} ».`, summary: "rien trouvé", data: { query, hits } };
       return {
         content: hits
