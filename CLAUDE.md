@@ -1,0 +1,11 @@
+# CLAUDE.md — repères pour les agents
+
+- **Un seul container** (Ollama + Next.js + SQLite), c'est voulu : ne pas ajouter de service (Postgres, Redis, SearXNG…) au compose.
+- **GPU obligatoire** : `docker/entrypoint.sh` refuse de démarrer sans GPU NVIDIA (`ATELIER_REQUIRE_GPU`). Ne jamais faire retomber silencieusement sur le CPU.
+- **Toute donnée persistante va dans SQLite** (`lib/db.ts`, migrations en tableau `MIGRATIONS` + `PRAGMA user_version` : ajouter une entrée, ne jamais modifier une migration existante). La mémoire et le contexte ne dépendent jamais du modèle.
+- Vecteurs en BLOB Float32 et similarité en JS (`lib/vector.ts`), sans extension native.
+- Modèles et modes : `lib/catalog.ts` (catalogue + modes par défaut, tailles d'ollama.com), réglages de l'utilisateur dans la table `settings` (`lib/modes.ts`).
+- Les tâches de fond (titre, mémoire auto, compactage) utilisent **le modèle déjà chargé** de la conversation, pour éviter un rechargement en VRAM.
+- Logique testable = fonction pure dans `lib/`, testée dans `lib/*.test.ts` (`npm test`).
+- Faux Ollama pour tester sans GPU : `node test/fake-ollama.mjs 11555`.
+- Interface en français. Commits atomiques, sans mention d'IA dans les messages.
