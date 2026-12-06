@@ -238,6 +238,7 @@ export function Thread({
                         Auto → {modes.find((m) => m.id === t.stats!.mode)?.label ?? t.stats.mode}
                       </span>
                     ) : null}
+                    {t.stats.scout ? <span title="Un petit modèle a exploré et pris des notes avant le modèle du mode">éclaireur {t.stats.scout}</span> : null}
                     <span>{t.model}</span>
                     {t.stats.tokensPerSecond ? <span>{t.stats.tokensPerSecond} tok/s</span> : null}
                     {t.stats.firstTokenMs ? <span>1er jeton {(t.stats.firstTokenMs / 1000).toFixed(1)} s</span> : null}

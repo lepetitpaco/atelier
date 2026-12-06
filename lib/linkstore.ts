@@ -343,7 +343,7 @@ export async function linkedContext(links: Link[], query: string): Promise<strin
   return [
     "## Fichiers et dossiers liés (lecture seule, sur la machine de l'utilisateur)",
     list,
-    "Tu peux les explorer avec list_files, read_file (numéros de ligne) et search_files. Lis les fichiers avant d'affirmer quoi que ce soit sur leur contenu, et cite leurs chemins.",
+    "Tu peux les explorer avec list_files, read_file (numéros de ligne) et search_files. Cherche d'abord avec search_files, puis lis seulement les fichiers utiles (6 au plus par étape). Lis un fichier avant d'affirmer quoi que ce soit sur son contenu, et cite son chemin.",
     body,
   ]
     .filter(Boolean)

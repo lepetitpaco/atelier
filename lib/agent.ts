@@ -8,7 +8,8 @@
  */
 import { config, systemPromptBase } from "./config";
 import { chatStream, listLoaded, sameModel, type OllamaMessage, type ToolCall } from "./ollama";
-import { toolSpecs, runTool, parseToolArgs } from "./tools";
+import { toolSpecs, runTool, parseToolArgs, type ToolResult } from "./tools";
+import { getMemo, memoBlock, pickNotable, writeNotes } from "./workmem";
 import { searchMemories, formatMemoriesForPrompt } from "./memory";
 import { getMode } from "./modes";
 import type { Mode } from "./catalog";
@@ -33,6 +34,22 @@ import type { ChatRequest, RunStats, StreamEvent } from "./types";
 
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
 const runs = (g.__atelierRuns ??= new Map());
+
+// ── Contexte intelligent (#14, #15, #16) ────────────────────────────────────
+/** Lectures de fichiers au plus par étape : au-delà, l'outil demande de travailler avec ce qui est lu. */
+const READS_PER_STEP = 6;
+/** Part du contexte au-delà de laquelle les vieilles lectures deviennent des notes, en pleine réponse. */
+const NOTES_AT = 0.6;
+/** Étapes de l'éclaireur (petit modèle) avant que le gros modèle prenne la main. */
+const SCOUT_STEPS = 4;
+const SCOUT_ADDENDUM = [
+  "## Phase de repérage",
+  "Tu es l'éclaireur : un modèle plus puissant répondra ensuite à partir de ce que tu auras lu.",
+  "Explore avec list_files et search_files, puis lis les fichiers utiles à la question (6 par étape au plus).",
+  "N'écris pas d'analyse ni de réponse : quand tu as assez lu, réponds seulement « Repérage terminé. »",
+].join("\n");
+const RECALL_HINT =
+  "Des messages anciens de cette conversation ne te sont plus envoyés (voir le résumé et la mémoire de travail). Pour retrouver un détail précis, utilise search_history avec this_conversation: true.";
 
 export function stopRun(conversationId: string): boolean {
   const c = runs.get(conversationId);
@@ -125,7 +142,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   let lastAnswer = "";
   let lastMessageId: number | null = null;
   // Pour le journal d'utilisation (lib/usage.ts)
-  const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined };
+  const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined, notes: 0, notesMs: 0 };
 
   try {
     // ── Contexte fixe de la réponse ──────────────────────────────────────
@@ -173,8 +190,11 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const isFirstExchange = getMessages(convId).filter((m) => m.role === "assistant").length === 0;
     const tools = toolSpecs(webEnabled, links.length > 0);
     // Modèle pas encore en mémoire : le dire, le chargement peut prendre de quelques secondes à une minute
-    const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, model));
-    if (!inMemory) yield { type: "status", text: `Chargement de ${model} en mémoire…` };
+    // Le premier modèle à travailler : l'éclaireur s'il y en a un (#14), sinon celui du mode
+    const useScout = !!route?.scout && Object.keys(getMemo(convId).files).length === 0;
+    const firstModel = useScout ? getMode("rapide").model : model;
+    const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, firstModel));
+    if (!inMemory) yield { type: "status", text: `Chargement de ${firstModel} en mémoire…` };
     let firstToken = true;
 
     // Mode Web : la première recherche est faite d'office, la consigne du prompt ne suffit pas (#11).
@@ -201,12 +221,56 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       }
     }
 
-    for (let step = 0; step <= mode.maxToolSteps; step++) {
+    // Éclaireur puis expert (#14) : pour une grosse demande, le petit modèle explore et ses lectures
+    // deviennent des notes ; le gros modèle part de ces notes au lieu de tout relire.
+    // Seulement pour le premier repérage d'une conversation : s'il y a déjà des notes, on s'en sert
+    const scout = useScout ? { model: getMode("rapide").model, steps: SCOUT_STEPS } : null;
+    let phase: "scout" | "expert" = scout ? "scout" : "expert";
+    let stepModel = scout ? scout.model : model;
+    let scoutDone = false;
+    const maxSteps = mode.maxToolSteps + (scout ? scout.steps : 0);
+    if (scout) {
+      stats.scout = scout.model;
+      yield { type: "status", text: `Éclaireur (${scout.model}) : repérage avant ${mode.label}…` };
+    }
+
+    for (let step = 0; step <= maxSteps; step++) {
+      // Fin du repérage : toutes ses lectures deviennent des notes, puis le gros modèle prend la main
+      if (scout && phase === "scout" && (scoutDone || step >= scout.steps)) {
+        const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 0);
+        if (reads.length) {
+          yield { type: "status", text: `Éclaireur : prise de notes sur ${reads.length} lecture${reads.length > 1 ? "s" : ""}…` };
+          const t0 = Date.now();
+          log.notes += await writeNotes(convId, stepModel, userText, reads).catch(() => 0);
+          log.notesMs += Date.now() - t0;
+        }
+        phase = "expert";
+        stepModel = model;
+        const ready = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, model));
+        yield { type: "status", text: `${mode.label} approfondit à partir des notes${ready ? "" : ` (chargement de ${model}…)`}` };
+      }
+      // Contexte qui se remplit pendant la réponse : les vieilles lectures deviennent des notes (#14)
+      if (step > 0 && phase === "expert") {
+        const { messages: h0, summary: s0 } = historyFor(convId);
+        const used = estimateTokens(baseSystem) + estimateTokens(s0 ?? "") + estimateTokens(memoBlock(getMemo(convId))) + estimateMessages(h0);
+        if (used > config.contextTokens * NOTES_AT) {
+          const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 3);
+          if (reads.length >= 3) {
+            yield { type: "status", text: `Prise de notes sur ${reads.length} lectures pour libérer le contexte…` };
+            const t0 = Date.now();
+            log.notes += await writeNotes(convId, stepModel, userText, reads).catch(() => 0);
+            log.notesMs += Date.now() - t0;
+          }
+        }
+      }
+
       const { messages: hist, summary } = historyFor(convId);
-      const system = [baseSystem, summaryBlock(summary)].filter(Boolean).join("\n\n");
+      const system = [baseSystem, phase === "scout" ? SCOUT_ADDENDUM : "", summaryBlock(summary), memoBlock(getMemo(convId)), summary ? RECALL_HINT : ""]
+        .filter(Boolean)
+        .join("\n\n");
       const budget = config.contextTokens - estimateTokens(system) - 2048; // marge pour la réponse
       const messages: OllamaMessage[] = [{ role: "system", content: system }, ...trimHistory(hist, Math.max(2048, budget))];
-      const allowTools = step < mode.maxToolSteps;
+      const allowTools = step < maxSteps;
       log.steps = step + 1;
 
       let text = "";
@@ -215,10 +279,10 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
 
       try {
         for await (const chunk of chatStream({
-          model,
+          model: stepModel,
           messages,
           tools: allowTools ? tools : undefined,
-          think: mode.think,
+          think: phase === "scout" ? false : mode.think,
           temperature: mode.temperature,
           signal: controller.signal,
         })) {
@@ -259,19 +323,34 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         throw err;
       }
 
-      const saved = insertMessage({ conversationId: convId, role: "assistant", content: text, thinking, toolCalls: calls, model });
+      const saved = insertMessage({ conversationId: convId, role: "assistant", content: text, thinking, toolCalls: calls, model: stepModel });
       lastMessageId = saved.id;
-      if (text.trim()) lastAnswer = text;
+      if (text.trim() && phase === "expert") lastAnswer = text;
       log.answerChars = lastAnswer.length;
-      if (!calls.length) break;
+      if (!calls.length) {
+        if (phase === "scout") {
+          scoutDone = true; // repérage fini : place à l'expert à l'étape suivante
+          continue;
+        }
+        break;
+      }
       yield { type: "step", messageId: saved.id };
 
+      let readsThisStep = 0;
       for (const [i, call] of calls.entries()) {
         const id = `${saved.id}-${i}`;
         const name = call.function?.name ?? "?";
         const args = parseToolArgs(call.function?.arguments);
         yield { type: "tool_call", id, name, args };
-        const result = await runTool(name, args, { conversationId: convId, projectId: conv.project_id, webEnabled, links });
+        // Plafond de lectures par étape (#14) : le modèle choisit ce qu'il lit au lieu de tout ouvrir
+        const result: ToolResult =
+          name === "read_file" && ++readsThisStep > READS_PER_STEP
+            ? {
+                content: `Plafond de ${READS_PER_STEP} lectures par étape atteint : cette lecture n'a pas été faite. Travaille avec ce que tu as lu, puis relis ce qui manque à l'étape suivante (search_files aide à cibler).`,
+                summary: "plafond de lectures par étape",
+                error: false,
+              }
+            : await runTool(name, args, { conversationId: convId, projectId: conv.project_id, webEnabled, links });
         log.tools.push(name);
         if (result.error) log.toolErrors++;
         insertMessage({
@@ -334,6 +413,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       memoriesUsed: stats.memoriesUsed,
       compacted: log.compacted,
       route: route ?? undefined,
+      notes: log.notes,
+      notesMs: log.notesMs,
       question: userText,
       answer: lastAnswer,
     });

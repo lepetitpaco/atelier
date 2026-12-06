@@ -13,6 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
+import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
 import { detectAnomalies, median, parseMeminfo, scriptLeak, systemWarnings } from "./watch";
@@ -285,4 +286,46 @@ test("mode Auto : règles, sortie du modèle, pas de descente en gamme", () => {
   assert.ok(!keepPrevious({ mode: "web", reason: "x", by: "règles" }, "reflechi")); // règle nette (actualité) : on suit
   assert.ok(!keepPrevious(modelSays("rapide"), null));
   assert.deepEqual(ROUTABLE_MODES.length, 6);
+});
+
+test("mémoire de travail et notes de lecture : sources, choix des lectures, notes, bloc", () => {
+  assert.equal(sourceOf({ tool_name: "read_file", content: "F:\\dev\\x\\lib\\agent.ts (lignes 1-312 sur 312)\n    1  /**" }), "F:\\dev\\x\\lib\\agent.ts");
+  assert.equal(sourceOf({ tool_name: "fetch_url", content: "# Titre\nhttps://exemple.fr/page\n\ntexte" }), "https://exemple.fr/page");
+  assert.match(sourceOf({ tool_name: "web_search", content: "[1] Résultat" }), /^web_search : /);
+
+  const big = "x".repeat(2000);
+  const rows = [
+    { id: 10, role: "user", status: "done", tool_name: null, content: "analyse" },
+    { id: 11, role: "assistant", status: "done", tool_name: null, content: "" },
+    ...[12, 13, 14, 15, 16].map((id) => ({ id, role: "tool", status: "done", tool_name: "read_file", content: big })),
+    { id: 17, role: "tool", status: "noted", tool_name: "read_file", content: big },
+    { id: 18, role: "tool", status: "done", tool_name: "read_file", content: "court" },
+  ] as Pick<MessageRow, "id" | "role" | "status" | "tool_name" | "content">[];
+  // Après la question, pas déjà notées, assez longues, sauf les 3 plus récentes
+  assert.deepEqual(pickNotable(rows, 10, 3).map((r) => r.id), [12, 13]);
+  assert.deepEqual(pickNotable(rows, 10, 0).map((r) => r.id), [12, 13, 14, 15, 16]);
+  assert.deepEqual(pickNotable(rows, 14, 0).map((r) => r.id), [15, 16]);
+
+  const notes = parseNotes("<think>…</think>Voici :\n### F:\\dev\\a.ts\n- rôle : boucle\n- ligne 12 : bug\n### F:\\dev\\b.ts\n- utilitaires\n### vide\n");
+  assert.deepEqual(Object.keys(notes), ["F:\\dev\\a.ts", "F:\\dev\\b.ts"]);
+  assert.match(notes["F:\\dev\\a.ts"], /ligne 12/);
+
+  assert.equal(memoBlock({ work: "", files: {} }), "");
+  const block = memoBlock({ work: "### Objectif\nanalyser", files: { "a.ts": "note a", "b.ts": "note b" } });
+  assert.match(block, /Mémoire de travail/);
+  assert.match(block, /### a\.ts\nnote a/);
+  // Trop long : les notes les plus récentes sont gardées
+  const tight = memoBlock({ work: "", files: { "vieux.ts": "v".repeat(500), "recent.ts": "r".repeat(500) } }, 700);
+  assert.match(tight, /recent\.ts/);
+  assert.doesNotMatch(tight, /vieux\.ts/);
+});
+
+test("mode Auto : repérage par l'éclaireur sur une analyse d'ensemble d'un dossier lié", () => {
+  const r = ruleRoute("Analyse le code du projet et dis moi ce que t'en penses", { hasLinks: true });
+  assert.equal(r?.mode, "code_plus");
+  assert.equal(r?.scout, true);
+  const small = ruleRoute("explique cette fonction", { hasLinks: true });
+  assert.equal(small?.mode, "code_plus");
+  assert.ok(!small?.scout); // question ciblée : pas de repérage
+  assert.ok(!ruleRoute("analyse ce texte de loi")?.scout); // sans dossier lié : pas de repérage
 });

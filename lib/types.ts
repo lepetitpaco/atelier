@@ -14,6 +14,8 @@ export type RunStats = {
   gpuPercent?: number;
   /** Mode Auto (#8) : pourquoi ce mode a été choisi, et une suggestion éventuelle. */
   auto?: { reason: string; by: string; suggest?: string };
+  /** Éclaireur (#14) : petit modèle qui a exploré avant le modèle du mode. */
+  scout?: string;
 };
 
 export type ContextInfo = { tokens: number; limit: number; percent: number; summarized: number; hasSummary: boolean };

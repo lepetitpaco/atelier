@@ -37,6 +37,9 @@ export type UsageEntry = {
   compacted?: boolean;
   /** Mode Auto : choix de l'aiguilleur (lib/router.ts). */
   route?: { mode: string; reason: string; by: string; suggest?: string; ms?: number };
+  /** Notes de lecture écrites pendant la réponse (#14) et leur durée. */
+  notes?: number;
+  notesMs?: number;
   /** Textes utilisés seulement pour les contrôles (jamais enregistrés). */
   question?: string;
   answer?: string;
@@ -74,8 +77,8 @@ export async function recordUsage(e: UsageEntry): Promise<void> {
         `INSERT INTO usage_log (conversation_id, project_id, kind, mode, model, model_overridden, think, web, status, error,
            user_chars, answer_chars, prompt_tokens, output_tokens, tokens_per_second, first_token_ms, load_ms, duration_ms,
            gpu_percent, context_percent, steps, tools, tool_errors, memories_used, compacted,
-           ram_available_mb, swap_used_mb, vram_used_mb, warnings, route)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ram_available_mb, swap_used_mb, vram_used_mb, warnings, route, notes, notes_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         e.conversationId,
@@ -108,6 +111,8 @@ export async function recordUsage(e: UsageEntry): Promise<void> {
         n(sys?.vramUsedMb),
         warnings.length ? JSON.stringify(warnings) : null,
         e.route ? JSON.stringify(e.route) : null,
+        n(e.notes),
+        n(e.notesMs),
       );
   } catch (err) {
     console.warn("[atelier] journal d'utilisation :", (err as Error).message);

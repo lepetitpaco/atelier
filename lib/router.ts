@@ -14,7 +14,15 @@ import { chatOnce, listLoaded, sameModel } from "./ollama";
 import { getModes } from "./modes";
 
 export type Routable = Exclude<ModeId, "auto" | "deep">;
-export type Route = { mode: Routable; reason: string; by: "règles" | "modèle" | "suite" | "défaut"; suggest?: string; ms?: number };
+export type Route = {
+  mode: Routable;
+  reason: string;
+  by: "règles" | "modèle" | "suite" | "défaut";
+  suggest?: string;
+  /** Grosse demande sur un dossier lié : un petit modèle explore d'abord (éclaireur, #14). */
+  scout?: boolean;
+  ms?: number;
+};
 
 const ROUTABLE: Routable[] = ["rapide", "polyvalent", "reflechi", "code", "code_plus", "web"];
 /** Gamme : plus c'est haut, plus le modèle est gros (et long à charger). */
@@ -29,6 +37,8 @@ const RE = {
   bigCode: /\b(?:architecture|refactor\w*|revue de code|code review|tout le projet|l'ensemble du projet|migration|optimis\w+ le code)\b/i,
   fresh: /\b(?:aujourd'hui|actualités?|en ce moment|cette semaine|ce mois-ci|dernières? (?:version|nouvelles|news|infos?|sortie)|prix|tarifs?|cours (?:du|de la|de l')|météo|score|résultats? (?:du|des|de la)|news|latest|current version|release notes?|vient de sortir)\b/i,
   deep: /\b(?:recherche approfondie|enquête|état de l'art|compare(?:r|z)? en détail|rapport complet|synthèse complète|toutes les sources|deep research)\b/i,
+  /** Demande d'analyse d'ensemble : vaut un repérage par l'éclaireur. */
+  survey: /\b(?:analys\w*|revue|audit\w*|passe en revue|regarde (?:le|tout le) code|ce que t'en penses|architecture|tout le projet|l'ensemble du (?:projet|code))\b/i,
   smallTalk: /^(?:salut|bonjour|bonsoir|merci|ok|d'accord|cool|super|top|yo|hello|hi|thanks?)\b[\s!.,?]*$/i,
 };
 
@@ -40,7 +50,10 @@ export function ruleRoute(text: string, opts: { hasLinks?: boolean } = {}): Rout
     const big = t.length > 4000 || RE.bigCode.test(t) || !!opts.hasLinks;
     return { mode: big ? "code_plus" : "code", reason: RE.trace.test(t) ? "erreur ou trace d'exécution" : "code dans le message", by: "règles", suggest };
   }
-  if (opts.hasLinks && (RE.codeWords.test(t) || RE.bigCode.test(t))) return { mode: "code_plus", reason: "code d'un dossier lié", by: "règles", suggest };
+  if (opts.hasLinks && (RE.codeWords.test(t) || RE.bigCode.test(t) || RE.survey.test(t))) {
+    const scout = RE.survey.test(t) || RE.bigCode.test(t);
+    return { mode: "code_plus", reason: scout ? "analyse d'un dossier lié, avec repérage" : "code d'un dossier lié", by: "règles", suggest, ...(scout ? { scout } : {}) };
+  }
   if (RE.fresh.test(t)) return { mode: "web", reason: "information récente", by: "règles", suggest };
   if (suggest) return { mode: "reflechi", reason: "demande d'enquête", by: "règles", suggest };
   if (RE.smallTalk.test(t)) return { mode: "rapide", reason: "message court", by: "règles" };
