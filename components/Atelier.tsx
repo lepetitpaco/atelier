@@ -520,7 +520,7 @@ export function Atelier() {
               <Download size={15} />
             </a>
           )}
-          <ContextGauge context={context} disabled={streaming || !activeId} onCompact={compact} />
+          <ContextGauge context={context} conversationId={activeId} disabled={streaming || !activeId} onCompact={compact} />
           <button type="button" className={`gpu-chip ${!health ? "" : !health.ollama || !gpu ? "bad" : onCpu.length ? "warn" : "good"}`} onClick={() => setPanel(panel === "models" ? null : "models")} title="GPU et modèles">
             <Cpu size={14} />
             {gpu ? (
