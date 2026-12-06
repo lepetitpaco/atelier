@@ -119,7 +119,7 @@ Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la
 | `ATELIER_PORT` | `3333` | Port de l'interface |
 | `OLLAMA_PORT` | `11434` | API Ollama exposée à Windows (VS Code, Continue, OpenCode…) |
 | `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU |
-| `WARMUP_MODEL` | *(mode Polyvalent)* | Modèle préchargé au démarrage |
+| `WARMUP_MODEL` | *(le plus utilisé)* | Modèle préchargé au démarrage. Vide = le plus utilisé ces 7 derniers jours (journal), sinon celui du mode Polyvalent. Un message pour un autre modèle annule le préchargement |
 | `EMBED_MODEL` | `embeddinggemma` | Modèle d'embeddings |
 | `SEARXNG_URL` | *(vide)* | Vide = le SearXNG du compose ; sinon l'URL d'un autre SearXNG (format json activé). DuckDuckGo reste le repli |
 | `SEARXNG_SECRET` | *(générée)* | Clé du SearXNG du compose, créée par `make init` / `make up` |
