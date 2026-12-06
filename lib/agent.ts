@@ -48,6 +48,8 @@ const SCOUT_ADDENDUM = [
   "Explore avec list_files et search_files, puis lis les fichiers utiles à la question (6 par étape au plus).",
   "N'écris pas d'analyse ni de réponse : quand tu as assez lu, réponds seulement « Repérage terminé. »",
 ].join("\n");
+const AFTER_SCOUT =
+  "Un éclaireur a déjà exploré et lu des fichiers : leurs notes sont dans « Notes de lecture ». Pars de ces notes ; ne relis un fichier que pour vérifier un point précis ou lire ce qui manque vraiment.";
 const RECALL_HINT =
   "Des messages anciens de cette conversation ne te sont plus envoyés (voir le résumé et la mémoire de travail). Pour retrouver un détail précis, utilise search_history avec this_conversation: true.";
 
@@ -142,7 +144,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   let lastAnswer = "";
   let lastMessageId: number | null = null;
   // Pour le journal d'utilisation (lib/usage.ts)
-  const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined, notes: 0, notesMs: 0 };
+  const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined, notes: 0, notesMs: 0, truncated: false };
 
   try {
     // ── Contexte fixe de la réponse ──────────────────────────────────────
@@ -191,7 +193,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const tools = toolSpecs(webEnabled, links.length > 0);
     // Modèle pas encore en mémoire : le dire, le chargement peut prendre de quelques secondes à une minute
     // Le premier modèle à travailler : l'éclaireur s'il y en a un (#14), sinon celui du mode
-    const useScout = !!route?.scout && Object.keys(getMemo(convId).files).length === 0;
+    // Éclaireur seulement au premier repérage : la conversation n'a encore lu aucun fichier (#17)
+    const useScout = !!route?.scout && !getMessages(convId).some((r) => r.role === "tool" && r.id < (userMessageId ?? 0));
     const firstModel = useScout ? getMode("rapide").model : model;
     const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, firstModel));
     if (!inMemory) yield { type: "status", text: `Chargement de ${firstModel} en mémoire…` };
@@ -228,6 +231,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     let phase: "scout" | "expert" = scout ? "scout" : "expert";
     let stepModel = scout ? scout.model : model;
     let scoutDone = false;
+    let retriedEmpty = false;
     const maxSteps = mode.maxToolSteps + (scout ? scout.steps : 0);
     if (scout) {
       stats.scout = scout.model;
@@ -265,12 +269,13 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       }
 
       const { messages: hist, summary } = historyFor(convId);
-      const system = [baseSystem, phase === "scout" ? SCOUT_ADDENDUM : "", summaryBlock(summary), memoBlock(getMemo(convId)), summary ? RECALL_HINT : ""]
+      const system = [baseSystem, phase === "scout" ? SCOUT_ADDENDUM : scout ? AFTER_SCOUT : "", summaryBlock(summary), memoBlock(getMemo(convId)), summary ? RECALL_HINT : ""]
         .filter(Boolean)
         .join("\n\n");
       const budget = config.contextTokens - estimateTokens(system) - 2048; // marge pour la réponse
       const messages: OllamaMessage[] = [{ role: "system", content: system }, ...trimHistory(hist, Math.max(2048, budget))];
-      const allowTools = step < maxSteps;
+      const allowTools = step < maxSteps && !retriedEmpty;
+      if (retriedEmpty) messages.push({ role: "user", content: "Réponds maintenant à ma question à partir de ce que tu as lu, sans appeler d'outil." });
       log.steps = step + 1;
 
       let text = "";
@@ -291,15 +296,21 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
             stats.firstTokenMs = Date.now() - started;
             firstToken = false;
           }
-          if (m?.thinking) {
+          // L'éclaireur ne répond pas (#17) : son texte n'est ni diffusé ni gardé, seuls ses outils comptent
+          if (m?.thinking && phase === "expert") {
             thinking += m.thinking;
             yield { type: "thinking", text: m.thinking };
           }
-          if (m?.content) {
+          if (m?.content && phase === "expert") {
             text += m.content;
             yield { type: "token", text: m.content };
           }
           if (m?.tool_calls?.length) calls.push(...m.tool_calls);
+          if (chunk.done && chunk.done_reason === "length") {
+            // Contexte plein : la réponse est coupée, le dire (#17)
+            log.truncated = true;
+            yield { type: "status", text: "⚠ Réponse coupée : le contexte est plein. Compacte la conversation ou demande la suite." };
+          }
           if (chunk.done) {
             stats.promptTokens = chunk.prompt_eval_count ?? estimateMessages(messages);
             stats.outputTokens = (stats.outputTokens ?? 0) + (chunk.eval_count ?? 0);
@@ -330,6 +341,11 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       if (!calls.length) {
         if (phase === "scout") {
           scoutDone = true; // repérage fini : place à l'expert à l'étape suivante
+          continue;
+        }
+        // Réponse finale vide (#17) : une relance, sans outils, pour obtenir la réponse
+        if (!text.trim() && !retriedEmpty && step < maxSteps) {
+          retriedEmpty = true;
           continue;
         }
         break;
@@ -415,6 +431,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       route: route ?? undefined,
       notes: log.notes,
       notesMs: log.notesMs,
+      truncated: log.truncated,
       question: userText,
       answer: lastAnswer,
     });

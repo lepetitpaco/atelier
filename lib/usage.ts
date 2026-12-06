@@ -40,6 +40,8 @@ export type UsageEntry = {
   /** Notes de lecture écrites pendant la réponse (#14) et leur durée. */
   notes?: number;
   notesMs?: number;
+  /** Génération arrêtée par la limite de contexte (done_reason « length »). */
+  truncated?: boolean;
   /** Textes utilisés seulement pour les contrôles (jamais enregistrés). */
   question?: string;
   answer?: string;
@@ -71,6 +73,7 @@ export async function recordUsage(e: UsageEntry): Promise<void> {
     const warnings = e.status === "error" ? [] : detectAnomalies({ ...e }, base, sys);
     const leak = e.question !== undefined && e.answer ? scriptLeak(e.question, e.answer) : null;
     if (leak) warnings.push(leak);
+    if (e.truncated) warnings.push("réponse coupée : contexte plein");
     if (warnings.length) console.warn(`[atelier] ⚠ ${e.model} (${e.mode}) : ${warnings.join(" · ")}`);
     db()
       .prepare(
