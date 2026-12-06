@@ -15,6 +15,8 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
 - **Mémoire long terme** stockée dans la base : faits durables, globaux ou par projet, retrouvés par le sens à chaque message. Elle ne dépend pas du modèle utilisé.
 - **Projets** (façon Claude Projects) : instructions personnalisées, fichiers de référence, mémoire propre et conversations regroupées.
 - **Dossiers et fichiers liés** : donne un chemin de ta machine à une conversation ou à un projet. Il est lu sur place, jamais copié ni modifié ; le modèle peut lister, lire et chercher dedans.
+- **Mémoire de travail** : chaque conversation a un bloc-notes (objectif, décisions, faits, questions ouvertes) tenu à jour après chaque réponse et envoyé au modèle ; visible depuis la jauge de contexte.
+- **Notes de lecture et éclaireur** : quand une réponse lit beaucoup de fichiers, les plus anciens sont remplacés par des notes (6 lectures au plus par étape). Pour une analyse d'ensemble d'un dossier lié, le petit modèle explore et prend des notes d'abord, puis le gros modèle part de ces notes (mesuré : 1 min 36 au lieu de 3 min 22, contexte à 15 % au lieu de 83 %).
 - **Contexte et compactage** : une jauge montre la part de la fenêtre utilisée. Au-delà de 75 %, les anciens messages sont résumés en base. Ils restent visibles à l'écran, mais le modèle ne voit plus que le résumé et la suite.
 - **Recherche dans tout l'historique**, plein texte et par le sens à la fois.
 - **Gestionnaire de modèles** intégré :
