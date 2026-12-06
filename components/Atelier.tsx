@@ -6,6 +6,7 @@ import { DEFAULT_MODES, type Mode } from "@/lib/catalog";
 import {
   api,
   groupTurns,
+  followChat,
   streamChat,
   type CatalogEntry,
   type Conversation,
@@ -92,6 +93,7 @@ export function Atelier() {
   const [web, setWeb] = usePref<boolean>("atelier.web", true);
 
   const abortRef = useRef<AbortController | null>(null);
+  const attachRef = useRef<((id: string) => void) | null>(null);
   const activeRef = useRef<string | null>(null);
   const composer = useRef<ComposerHandle>(null);
   activeRef.current = activeId;
@@ -142,6 +144,8 @@ export function Atelier() {
       setSummaryUpto(r.conversation.summary_upto);
       setContext(r.context);
       setHighlightId(messageId ?? null);
+      // Réponse en train de s'écrire en fond (#9) : on s'y rattache
+      if (r.running) attachRef.current?.(id);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -320,6 +324,56 @@ export function Atelier() {
     if (activeRef.current) api.stop(activeRef.current);
     abortRef.current?.abort();
   }, []);
+
+  // ── Rattachement à une réponse en cours (#9) ────────────────────────────
+  // Changer de conversation ou fermer la page n'arrête plus une réponse : elle continue sur le
+  // serveur. En revenant, on suit la suite ; le serveur renvoie d'abord ce qui a déjà été produit.
+  const attach = useCallback(
+    async (id: string) => {
+      if (abortRef.current && !abortRef.current.signal.aborted) return; // déjà en train de suivre
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      setStreaming(true);
+      setLive([]);
+      setStatus(null);
+      let followed = false;
+      try {
+        followed = await followChat(
+          id,
+          (e) => {
+            if (activeRef.current !== id) return;
+            if (e.type === "start") {
+              if (e.userMessageId) {
+                lastUserRef.current = { id: e.userMessageId, content: "" };
+                // Les étapes déjà enregistrées vont être rejouées : on n'affiche qu'elles
+                setRows((prev) => prev.filter((r) => r.id <= e.userMessageId!));
+              }
+            } else if (e.type === "status") setStatus(e.text);
+            else if (e.type === "error") setError(e.message);
+            else if (e.type === "done") {
+              if (e.context) setContext(e.context);
+            } else if (e.type !== "step" && e.type !== "compacted") {
+              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") ? null : s));
+              setLive((p) => applyEvent(p ?? [], e));
+            }
+          },
+          ctrl.signal,
+        );
+      } catch {
+        /* onglet parti ou conversation quittée : la réponse continue sur le serveur */
+      } finally {
+        if (abortRef.current === ctrl) abortRef.current = null;
+        setStreaming(false);
+        if (activeRef.current === id && !ctrl.signal.aborted) {
+          if (followed) loadConversation(id).then(() => setLive(null));
+          else setLive(null);
+        }
+        refreshList();
+      }
+    },
+    [loadConversation, refreshList],
+  );
+  attachRef.current = attach;
 
   // ── File d'attente (#7) ─────────────────────────────────────────────────
   const runRef = useRef(run);

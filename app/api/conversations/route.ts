@@ -1,3 +1,4 @@
+import { isRunning } from "@/lib/agent";
 import { createConversation, listConversations } from "@/lib/conversations";
 import { body, json } from "../_lib";
 
@@ -6,7 +7,9 @@ export const dynamic = "force-dynamic";
 /** ?project=<id> | none (hors projet) | absent (toutes). */
 export async function GET(request: Request) {
   const p = new URL(request.url).searchParams.get("project");
-  return json({ conversations: listConversations(p === null ? undefined : p === "none" ? null : p) });
+  const list = listConversations(p === null ? undefined : p === "none" ? null : p);
+  // running : une réponse s'écrit en fond pour cette conversation (#9)
+  return json({ conversations: list.map((c) => ({ ...c, running: isRunning(c.id) })) });
 }
 
 export async function POST(request: Request) {

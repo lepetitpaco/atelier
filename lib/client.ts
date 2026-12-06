@@ -13,6 +13,8 @@ export type Conversation = {
   summary_upto: number;
   created_at: string;
   updated_at: string;
+  /** Une réponse s'écrit en fond (liste seulement). */
+  running?: boolean;
 };
 
 export type MessageRow = {
@@ -144,6 +146,14 @@ async function readNdjson<T>(res: Response, onEvent: (e: T) => void) {
       if (line) onEvent(JSON.parse(line) as T);
     }
   }
+}
+
+/** Se rattache à la réponse en cours d'une conversation ; false s'il n'y en a pas. */
+export async function followChat(conversationId: string, onEvent: (e: StreamEvent) => void, signal: AbortSignal): Promise<boolean> {
+  const res = await fetch(`/api/chat?conversationId=${encodeURIComponent(conversationId)}`, { signal });
+  if (res.status === 204 || !res.body) return false;
+  await readNdjson(res, onEvent);
+  return true;
 }
 
 export async function streamChat(req: ChatRequest, onEvent: (e: StreamEvent) => void, signal: AbortSignal) {

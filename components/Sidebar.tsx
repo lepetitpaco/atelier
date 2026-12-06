@@ -220,6 +220,7 @@ export function Sidebar({
                     <button type="button" className="conv-open" onClick={() => onOpen(c.id)} title={c.title}>
                       {!projectId && c.project_id && <span className={`dot-color c-${colorOf(c.project_id) ?? "amber"}`} />}
                       <span className="conv-title">{c.title}</span>
+                      {c.running && <span className="pulse-dot" title="Réponse en cours" aria-label="Réponse en cours" />}
                     </button>
                     <span className="conv-actions">
                       <button type="button" className="icon-btn" title="Renommer" onClick={() => setRenaming({ id: c.id, title: c.title })}>
