@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Brain, Cpu, Menu } from "lucide-react";
+import { Brain, Cpu, Download, FolderInput, Menu } from "lucide-react";
 import { DEFAULT_MODES, type Mode } from "@/lib/catalog";
 import {
   api,
@@ -356,6 +356,31 @@ export function Atelier() {
             {project && <span className={`project-tag c-${project.color}`}>{project.name}</span>}
             <span className="title-text">{active?.title ?? "Nouvelle conversation"}</span>
           </div>
+          {active && projects.length > 0 && (
+            <label className="move-project" title="Déplacer vers un projet">
+              <FolderInput size={14} />
+              <select
+                value={active.project_id ?? ""}
+                onChange={async (e) => {
+                  await api.patchConversation(active.id, { projectId: e.target.value || null });
+                  refreshList();
+                  refreshProjects();
+                }}
+              >
+                <option value="">Hors projet</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {active && (
+            <a className="icon-btn" href={`/api/conversations/${active.id}/export`} title="Exporter en Markdown">
+              <Download size={15} />
+            </a>
+          )}
           <ContextGauge context={context} disabled={streaming || !activeId} onCompact={compact} />
           <button type="button" className={`gpu-chip ${!health ? "" : !health.ollama || !gpu ? "bad" : onCpu.length ? "warn" : "good"}`} onClick={() => setPanel(panel === "models" ? null : "models")} title="GPU et modèles">
             <Cpu size={14} />

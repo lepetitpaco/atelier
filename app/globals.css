@@ -690,6 +690,27 @@ button.conv-row {
   color: var(--fg-faint);
 }
 
+.move-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-faint);
+}
+.move-project select {
+  max-width: 140px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--fg-muted);
+}
+.move-project select:hover {
+  border-color: var(--border);
+}
+@media (max-width: 900px) {
+  .move-project {
+    display: none;
+  }
+}
+
 /* jauge de contexte */
 .ctx {
   position: relative;
