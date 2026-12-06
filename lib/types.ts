@@ -1,0 +1,51 @@
+/** Types partagés client / serveur (aucun import serveur ici). */
+
+export type RunStats = {
+  model: string;
+  mode?: string;
+  promptTokens?: number;
+  outputTokens?: number;
+  tokensPerSecond?: number;
+  firstTokenMs?: number;
+  loadMs?: number;
+  durationMs?: number;
+  memoriesUsed?: number;
+  knowledge?: string[];
+  gpuPercent?: number;
+};
+
+export type ContextInfo = { tokens: number; limit: number; percent: number; summarized: number; hasSummary: boolean };
+
+export type StreamEvent =
+  | { type: "start"; conversationId: string; userMessageId: number | null; model: string; mode: string }
+  | { type: "status"; text: string }
+  | { type: "compacted"; count: number }
+  | { type: "thinking"; text: string }
+  | { type: "token"; text: string }
+  | { type: "tool_call"; id: string; name: string; args: Record<string, unknown> }
+  | { type: "tool_result"; id: string; name: string; summary: string; error?: boolean; data?: unknown }
+  | { type: "step"; messageId: number }
+  | { type: "done"; messageId: number | null; stats?: RunStats; interrupted?: boolean; context?: ContextInfo }
+  | { type: "error"; message: string };
+
+export type ChatRequest = {
+  conversationId?: string;
+  projectId?: string | null;
+  content: string;
+  mode?: string;
+  /** Surcharge ponctuelle du modèle du mode. */
+  model?: string;
+  web?: boolean;
+  regenerateFrom?: number;
+  editMessageId?: number;
+};
+
+export type UiToolEvent = {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+  summary?: string;
+  error?: boolean;
+  data?: unknown;
+  pending?: boolean;
+};
