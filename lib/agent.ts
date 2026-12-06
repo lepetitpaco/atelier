@@ -25,6 +25,7 @@ import {
 import { compactConversation, estimateMessages, estimateTokens, historyFor, summaryBlock, trimHistory, usageFor } from "./context";
 import { afterAnswer } from "./background";
 import { recordUsage } from "./usage";
+import { cancelWarmup } from "./warmup";
 import { addLink, linkedContext, linksFor, refreshStale } from "./linkstore";
 import type { ChatRequest, RunStats, StreamEvent } from "./types";
 
@@ -101,6 +102,9 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   const onClientAbort = () => controller.abort();
   clientSignal.addEventListener("abort", onClientAbort);
 
+  // Un préchargement d'un autre modèle ferait attendre ce message derrière lui
+  cancelWarmup(model);
+
   const started = Date.now();
   const stats: RunStats = { model, mode: mode.id, outputTokens: 0 };
   let lastAnswer = "";
@@ -153,6 +157,9 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
 
     const isFirstExchange = getMessages(convId).filter((m) => m.role === "assistant").length === 0;
     const tools = toolSpecs(webEnabled, links.length > 0);
+    // Modèle pas encore en mémoire : le dire, le chargement peut prendre de quelques secondes à une minute
+    const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, model));
+    if (!inMemory) yield { type: "status", text: `Chargement de ${model} en mémoire…` };
     let firstToken = true;
 
     for (let step = 0; step <= mode.maxToolSteps; step++) {

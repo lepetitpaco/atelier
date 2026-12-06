@@ -47,7 +47,7 @@ export type GpuInfo = { name: string; vramTotalMb: number; vramUsedMb: number; u
 export type LoadedModel = { name: string; size: number; sizeVram: number; gpuPercent: number; contextLength?: number };
 export type InstalledModel = { name: string; size: number; parameterSize?: string; quantization?: string; family?: string };
 export type CatalogEntry = CatalogModel & { installed: boolean; fit: "gpu" | "hybrid" };
-export type WarmupState = { state: "idle" | "loading" | "ready" | "missing" | "error"; model: string; gpuPercent?: number; error?: string };
+export type WarmupState = { state: "idle" | "loading" | "ready" | "missing" | "error" | "cancelled"; model: string; gpuPercent?: number; error?: string };
 export type ModelsInfo = {
   ollama: boolean;
   installed: InstalledModel[];

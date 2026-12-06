@@ -271,7 +271,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step") {
-              setStatus((s) => (s?.startsWith("Compactage") ? null : s));
+              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },

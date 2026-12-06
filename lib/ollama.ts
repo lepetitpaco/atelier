@@ -195,12 +195,13 @@ export async function deleteModel(name: string): Promise<void> {
 }
 
 /** Charge un modèle en mémoire sans rien générer (réponse instantanée au premier message). */
-export async function preload(name: string, numCtx = config.contextTokens): Promise<void> {
+export async function preload(name: string, numCtx = config.contextTokens, signal?: AbortSignal): Promise<void> {
+  const timeout = AbortSignal.timeout(300_000);
   const res = await fetch(`${config.ollamaUrl}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model: name, prompt: "", keep_alive: config.keepAlive, options: { num_ctx: numCtx } }),
-    signal: AbortSignal.timeout(300_000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!res.ok) throw new Error(parseOllamaError(await res.text()) || `Ollama ${res.status}`);
   await res.text();
