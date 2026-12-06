@@ -2,7 +2,7 @@
 
 Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans **un seul container Docker**, sur Windows, Linux ou macOS : avec une carte NVIDIA, sur la puce d'un Mac (Apple Silicon), ou même sans carte graphique, avec des modèles plus petits.
 
-*English: a 100 % local AI assistant with its own web interface. Install with `make setup` (see below), then switch the interface to English in ⚙ Models → Language.*
+*English: a 100 % local AI assistant with its own web interface. Read it in English: [README.en.md](README.en.md).*
 
 - **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
 - **Réponses en fond** : changer de conversation, recharger ou fermer la page n'arrête pas une réponse ; en revenant, on la retrouve qui continue. Seul Stop l'arrête.
@@ -156,7 +156,7 @@ Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Do
 
 Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans les réglages (puce GPU), on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier.
 
-Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pack recommandé** à télécharger en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
+Le profil est visible dans le gestionnaire de modèles (puce GPU), section « Ta machine », avec un bouton pour télécharger tous ses modèles en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
 
 
 ## Commandes
