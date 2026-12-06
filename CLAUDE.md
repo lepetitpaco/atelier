@@ -1,7 +1,8 @@
 # CLAUDE.md — repères pour les agents
 
 - **Un container principal** (Ollama + Next.js + SQLite), c'est voulu : ne pas ajouter de service (Postgres, Redis…) au compose. **Seule exception : SearXNG** (`atelier-searxng`, sans port publié), décidée avec l'utilisateur le 6 décembre 2026 : seul, DuckDuckGo bloque les recherches automatiques dès la 2e (1/20 recherches réussies, contre 20/20 via SearXNG). Réglages : `docker/searxng/settings.yml` ; clé `SEARXNG_SECRET` générée dans `.env` par le script, jamais affichée.
-- **GPU obligatoire** : `docker/entrypoint.sh` refuse de démarrer sans GPU NVIDIA (`ATELIER_REQUIRE_GPU`). Ne jamais faire retomber silencieusement sur le CPU.
+- **GPU obligatoire par défaut** : `docker/entrypoint.sh` refuse de démarrer sans GPU NVIDIA (`ATELIER_REQUIRE_GPU`). Ne jamais faire retomber silencieusement sur le CPU. Seules exceptions, explicites : `make setup` écrit `ATELIER_REQUIRE_GPU=false` quand la machine n'a pas de carte NVIDIA, et `ATELIER_OLLAMA=external` (Mac) saute la vérification, Ollama tournant hors du container.
+- **Multi-OS** : `make setup` détecte le système et la machine et remplit `.env` (`ATELIER_HOST_OS`, `ATELIER_GPU`, `ATELIER_HW_*`, `ATELIER_OLLAMA*`), sans écraser une valeur déjà mise. Le script doit marcher sous Git Bash, WSL, Linux et macOS (bash 3.2 : pas de `${var,,}`, utiliser `tr`). Sur Mac, Docker n'a pas le GPU : Ollama natif + `host.docker.internal`.
 - **Toute donnée persistante va dans SQLite** (`lib/db.ts`, migrations en tableau `MIGRATIONS` + `PRAGMA user_version` : ajouter une entrée, ne jamais modifier une migration existante). La mémoire et le contexte ne dépendent jamais du modèle.
 - Vecteurs en BLOB Float32 et similarité en JS (`lib/vector.ts`), sans extension native.
 - Modèles et modes : `lib/catalog.ts` (catalogue + modes par défaut, tailles d'ollama.com), réglages de l'utilisateur dans la table `settings` (`lib/modes.ts`).

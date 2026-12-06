@@ -1,6 +1,8 @@
 # Atelier
 
-Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans **un seul container Docker** sur Windows, avec le GPU NVIDIA.
+Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans **un seul container Docker**, sur Windows, Linux ou macOS : avec une carte NVIDIA, sur la puce d'un Mac (Apple Silicon), ou même sans carte graphique, avec des modèles plus petits.
+
+*English: a 100 % local AI assistant with its own web interface. Read it in English: [README.en.md](README.en.md).*
 
 - **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
 - **Réponses en fond** : changer de conversation, recharger ou fermer la page n'arrête pas une réponse ; en revenant, on la retrouve qui continue. Seul Stop l'arrête.
@@ -23,7 +25,7 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
   - téléchargement en un clic avec barre de progression ;
   - indicateur « 100 % GPU » ou « GPU + RAM » ;
   - choix du modèle de chaque mode.
-- **GPU obligatoire** : le container refuse de démarrer sans GPU NVIDIA et précharge le modèle par défaut en VRAM. L'interface signale si un modèle se retrouve sur le CPU.
+- **Pas de bascule silencieuse sur le CPU** : avec une carte NVIDIA, le container refuse de démarrer s'il ne la voit pas, et précharge le modèle du quotidien en VRAM. L'interface signale si un modèle se retrouve sur le CPU. Sans carte NVIDIA (Mac, processeur seul), c'est `make setup` qui l'autorise, explicitement.
 
 ## Architecture
 
@@ -50,13 +52,15 @@ SearXNG est le seul service en plus, et seulement pour la recherche web : seul, 
 
 ## Prérequis
 
-- Windows 11 avec un **pilote NVIDIA à jour**.
-- **Docker Desktop** avec le backend WSL2.
+Sur tous les systèmes : **Docker** (Docker Desktop, ou Docker Engine sous Linux) et `make`. `make setup` n'installe pas Docker : il vérifie qu'il est là et dit quoi faire sinon.
+
+### Windows
+
+- **Docker Desktop** avec le backend WSL2, et un **pilote NVIDIA à jour** si tu as une carte NVIDIA.
 - `make`, au choix :
   - **Git Bash** (sans distro WSL) : `winget install ezwinports.make`, puis rouvrir Git Bash ;
   - **WSL** : `sudo apt install make`, avec l'intégration WSL de Docker Desktop activée pour ta distribution.
-
-- **Au moins 40 Go de RAM pour WSL**, pour les gros modèles (le défaut est la moitié de la RAM). Dans `C:\Users\<toi>\.wslconfig` :
+- **Assez de RAM pour WSL** pour les gros modèles (le défaut est la moitié de la RAM ; `make setup` prévient si c'est trop peu). Dans `C:\Users\<toi>\.wslconfig` :
   ```ini
   [wsl2]
   memory=40GB
@@ -66,19 +70,42 @@ SearXNG est le seul service en plus, et seulement pour la recherche web : seul, 
   ```
   puis `wsl --shutdown` et relancer Docker Desktop. `autoMemoryReclaim` rend à Windows la mémoire que WSL n'utilise plus.
 
-Pour vérifier que Docker voit le GPU : `make check-gpu`.
+### Linux (Ubuntu, Arch, CachyOS…)
+
+- **Docker Engine** et le plugin compose (`docker compose version` doit répondre), ton utilisateur dans le groupe `docker`.
+- Avec une carte NVIDIA : le pilote, puis le **NVIDIA Container Toolkit**, pour que Docker voie la carte :
+  ```bash
+  # Arch / CachyOS
+  sudo pacman -S nvidia-container-toolkit
+  # Ubuntu / Debian (après avoir ajouté le dépôt NVIDIA, voir la doc du Container Toolkit)
+  sudo apt install nvidia-container-toolkit
+  # puis, partout :
+  sudo nvidia-ctk runtime configure --runtime=docker
+  sudo systemctl restart docker
+  ```
+  `make check-gpu` vérifie que Docker voit la carte.
+
+### macOS (Apple Silicon, M1 à M5)
+
+- **Docker Desktop**.
+- **L'app Ollama** (ollama.com/download), ouverte. Docker n'a pas accès à la puce graphique du Mac : les modèles tournent donc dans Ollama, sur le Mac, et Atelier (dans Docker) s'y connecte. `make setup` règle ça tout seul.
+- `make` : fourni avec les outils de développement (`xcode-select --install`).
+
+### Sans carte graphique
+
+Ça marche aussi, sur le processeur : `make setup` le voit, autorise le démarrage sans GPU, et Atelier propose des modèles plus petits, adaptés à la RAM. Les réponses sont plus lentes.
 
 ## Installation
 
-Depuis Git Bash ou WSL, dans le dossier du projet :
+Dans le dossier du projet (Git Bash ou WSL sous Windows, un terminal ailleurs) :
 
 ```bash
-make install
+make setup
 ```
 
-Cette commande crée `.env`, construit l'image, démarre le container et télécharge le pack recommandé, un modèle par mode (environ 87 Go). Ouvre ensuite **http://localhost:3333**.
+`make setup` détecte le système, la carte graphique, sa mémoire et la RAM, remplit `.env` (seulement les valeurs vides : ce que tu as déjà réglé reste), construit l'image, démarre Atelier et ouvre **http://localhost:3333**.
 
-Les modèles se gèrent aussi depuis l'interface : clique sur la puce GPU en haut à droite.
+La suite se fait dans l'interface : au premier lancement, Atelier montre **ta machine** et les modèles qui lui conviennent, avec un bouton pour tous les télécharger. Dans ⚙ Modèles, tu peux choisir un autre réglage de machine, d'autres modèles, et la langue (français ou anglais).
 
 ## Modèles choisis pour une RTX 4070 Super (12 Go, profil automatique)
 
@@ -129,14 +156,14 @@ Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Do
 
 Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans les réglages (puce GPU), on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier.
 
-Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pack recommandé** à télécharger en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
+Le profil est visible dans le gestionnaire de modèles (puce GPU), section « Ta machine », avec un bouton pour télécharger tous ses modèles en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
 
 
 ## Commandes
 
 | Commande | Effet |
 |---|---|
-| `make install` | Installation complète |
+| `make setup` | Détecte la machine, remplit `.env`, construit et démarre (`make install` fait pareil) |
 | `make up` / `make down` / `make restart` | Démarrer, arrêter, redémarrer |
 | `make logs` | Logs en direct |
 | `make status` | GPU, modèles chargés, part en VRAM |
@@ -156,8 +183,8 @@ Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pac
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `ATELIER_PORT` | `3333` | Port de l'interface |
-| `OLLAMA_PORT` | `11434` | API Ollama exposée à Windows (VS Code, Continue, OpenCode…) |
-| `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU |
+| `OLLAMA_PORT` | `11434` | API Ollama exposée à la machine (VS Code, Continue, OpenCode…) |
+| `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU NVIDIA (`make setup` le passe à `false` sur une machine sans carte NVIDIA) |
 | `WARMUP_MODEL` | *(modèle du quotidien)* | Modèle préchargé au démarrage. Vide = le modèle du quotidien du profil matériel. Un message pour un autre modèle annule le préchargement |
 | `EMBED_MODEL` | `embeddinggemma` | Modèle d'embeddings |
 | `SEARXNG_URL` | *(vide)* | Vide = le SearXNG du compose ; sinon l'URL d'un autre SearXNG (format json activé). DuckDuckGo reste le repli |
@@ -166,7 +193,14 @@ Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pac
 | `AUTO_COMPACT_PERCENT` | `75` | Seuil de compactage automatique |
 | `OLLAMA_KEEP_ALIVE` | `60m` | Durée pendant laquelle un modèle reste en VRAM |
 | `AUTO_MEMORY` | `true` | Extraction automatique des faits durables |
-| `ATELIER_MOUNTS` | *(vide)* | Disques accessibles aux chemins liés, séparés par `;` (ex. `C:\;F:\`), montés en lecture seule |
+| `ATELIER_MOUNTS` | *(vide)* | Disques ou dossiers accessibles aux chemins liés, séparés par `;` (ex. `C:\;F:\`, ou `/home/moi` sous Linux et macOS), montés en lecture seule |
+| `ATELIER_HOST_OS` | *(détecté)* | `windows`, `linux` ou `macos` : sert à convertir les chemins liés |
+| `ATELIER_GPU` | *(détecté)* | `nvidia`, `apple` ou `none` |
+| `ATELIER_HW_GPU_NAME`, `ATELIER_HW_VRAM_MB`, `ATELIER_HW_RAM_MB` | *(détectés)* | Nom de la carte, mémoire graphique et RAM, en Mo. Sur Mac, le container ne voit pas la machine : ce sont ces valeurs qui choisissent les modèles |
+| `ATELIER_OLLAMA` | *(vide)* | `external` = utiliser l'Ollama de la machine au lieu de celui du container (Mac) |
+| `ATELIER_OLLAMA_URL` | *(vide)* | Adresse de cet Ollama, ex. `http://host.docker.internal:11434` |
+
+Les valeurs *détectées* sont écrites par `make setup`. Si une détection est fausse, corrige-la puis lance `make restart`.
 
 Le prompt système de base est dans `config/system.md`. Il est monté en lecture seule et relu à chaque message : tu peux le modifier puis lancer `make restart`.
 

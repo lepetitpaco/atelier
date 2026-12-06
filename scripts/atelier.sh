@@ -43,29 +43,49 @@ ensure_secret() {
 # Avant chaque démarrage : clé SearXNG et montages à jour
 prepare() { ensure_secret && gen_mounts; }
 
-# Montages en lecture seule pour les chemins liés (ATELIER_MOUNTS dans .env, séparés par « ; »).
-# Docker fixe les montages à la création du container : ce fichier est régénéré à chaque démarrage.
+# Override du compose, régénéré à chaque démarrage (Docker fixe les montages à la création du container) :
+# montages en lecture seule des chemins liés (ATELIER_MOUNTS, séparés par « ; », Windows ou Linux/macOS),
+# retrait de la réservation GPU sans carte NVIDIA, Ollama de la machine sur Mac.
 OVERRIDE=docker-compose.override.yml
 gen_mounts() {
-  local list; list=$(env_get ATELIER_MOUNTS)
-  if [ -z "$list" ]; then rm -f "$OVERRIDE"; return 0; fi
+  local list gpu ext
+  list=$(env_get ATELIER_MOUNTS)
+  gpu=$(env_get ATELIER_GPU)
+  ext=$(env_get ATELIER_OLLAMA)
+  # Rien à ajouter au compose de base (NVIDIA, Ollama dans le container, pas de montage)
+  if [ -z "$list" ] && { [ -z "$gpu" ] || [ "$gpu" = nvidia ]; } && [ "$ext" != external ]; then rm -f "$OVERRIDE"; return 0; fi
   {
-    echo "# Généré par scripts/atelier.sh depuis ATELIER_MOUNTS (.env) : ne pas modifier à la main."
+    echo "# Généré par scripts/atelier.sh depuis .env (ATELIER_MOUNTS, ATELIER_GPU, ATELIER_OLLAMA) : ne pas modifier à la main."
     echo "services:"
     echo "  atelier:"
+    # Pas de carte NVIDIA (Mac, CPU) : la réservation GPU du compose de base est retirée
+    if [ -n "$gpu" ] && [ "$gpu" != nvidia ]; then echo "    deploy: !reset {}"; fi
+    # Ollama sur la machine (Mac) : le port 11434 est déjà le sien, on ne publie que l'interface
+    if [ "$ext" = external ]; then
+      echo "    ports: !override"
+      echo "      - \"127.0.0.1:\${ATELIER_PORT:-3333}:3000\""
+    fi
+    [ -z "$list" ] && return 0
     echo "    volumes:"
-    local IFS=';' entry
+    local IFS=';' entry letter rest source target
     for entry in $list; do
       entry=$(echo "$entry" | sed 's/^ *//; s/ *$//')
       [ -z "$entry" ] && continue
       entry=${entry//\\//}   # F:\dev\x → F:/dev/x
-      local re='^([A-Za-z]):/?(.*)$'
-      if [[ ! "$entry" =~ $re ]]; then warn "ATELIER_MOUNTS : « $entry » ignoré (chemin Windows complet attendu, ex. F:/)" >&2; continue; fi
-      local letter=${BASH_REMATCH[1],,} rest=${BASH_REMATCH[2]}
-      rest=${rest%/}
+      case "$entry" in
+        [A-Za-z]:*)          # Windows : F:/dev → /host/f/dev
+          letter=$(printf '%s' "${entry%%:*}" | tr '[:upper:]' '[:lower:]')
+          rest=${entry#*:}; rest=${rest#/}; rest=${rest%/}
+          source="$(printf '%s' "${entry%%:*}" | tr '[:lower:]' '[:upper:]'):/${rest}"
+          target="/host/${letter}${rest:+/$rest}" ;;
+        /*)                  # Linux, macOS : /home/moi → /host/home/moi
+          source=${entry%/}; [ -z "$source" ] && { warn "ATELIER_MOUNTS : « / » ignoré (trop large)" >&2; continue; }
+          target="/host${source}" ;;
+        *) warn "ATELIER_MOUNTS : « $entry » ignoré (chemin complet attendu, ex. F:\\ ou /home/moi)" >&2; continue ;;
+      esac
       echo "      - type: bind"
-      echo "        source: \"${BASH_REMATCH[1]^^}:/${rest}\""
-      echo "        target: /host/${letter}${rest:+/$rest}"
+      echo "        source: \"${source}\""
+      echo "        target: ${target}"
       echo "        read_only: true"
     done
   } > "$OVERRIDE"
@@ -143,11 +163,8 @@ cmd_restart() { prepare; compose up -d --force-recreate; }
 cmd_logs()    { compose logs -f --tail=150; }
 cmd_ps()      { compose ps; }
 
-cmd_install() {
-  cmd_init && cmd_check-docker && cmd_check-gpu && cmd_build && cmd_up || exit 1
-  wait_ready
-  cmd_pack "$@" && ok "Atelier prêt → $URL"
-}
+# make install = make setup (#21)
+cmd_install() { cmd_setup "$@"; }
 
 # Attend que l'interface réponde (premier démarrage : Ollama + Next.js)
 wait_ready() {
@@ -192,7 +209,7 @@ cmd_pack() {
   fi
   for m in "${models[@]}"; do
     printf '\033[36m→ %s\033[0m\n' "$m"
-    compose exec -T "$SVC" ollama pull "$m" || die "Échec du téléchargement de $m"
+    ollama_run pull "$m" || die "Échec du téléchargement de $m"
   done
   cmd_warmup
   ok "Modèles prêts"
@@ -200,22 +217,21 @@ cmd_pack() {
 
 cmd_pull() {
   [ -n "${1:-}" ] || die "Précise MODEL=…  (ex. make pull MODEL=qwen3.5:9b)"
-  need_running; cexec ollama pull "$1"
+  ollama_run pull "$1"
 }
 
 cmd_rm-model() {
   [ -n "${1:-}" ] || die "Précise MODEL=…"
-  need_running; cexec ollama rm "$1"
+  ollama_run rm "$1"
 }
 
 cmd_models() {
-  need_running
-  title "Installés";  compose exec -T "$SVC" ollama list
+  title "Installés";  ollama_run list
   echo; printf '\033[1mEn mémoire\033[0m (colonne PROCESSOR : doit dire 100%% GPU)\n'
-  compose exec -T "$SVC" ollama ps
+  ollama_run ps
 }
 
-cmd_gpu()   { need_running; compose exec -T "$SVC" nvidia-smi; }
+cmd_gpu()   { if external_ollama; then echo "Mac : la mémoire et le GPU se voient dans les réglages d'Atelier."; else need_running; compose exec -T "$SVC" nvidia-smi; fi; }
 cmd_shell() { need_running; cexec bash; }
 
 cmd_warmup() {
@@ -350,6 +366,168 @@ cmd_nuke() {
   read -rp "  Tape 'oui' : " r
   [ "$r" = oui ] || { echo "Annulé"; exit 1; }
   compose down -v && ok "Tout est supprimé"
+}
+
+# ── Installation sur n'importe quelle machine (#21) ──────────────────────────────
+# make setup : détecte le système et le matériel, vérifie les prérequis (sans rien installer :
+# Docker doit déjà être là), remplit .env sans écraser, construit et démarre. Les modèles se
+# choisissent et se téléchargent ensuite dans l'interface (réglages).
+
+# Système : windows (Git Bash), wsl, linux, macos
+detect_os() {
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) echo windows ;;
+    Darwin) echo macos ;;
+    Linux) if grep -qi microsoft /proc/version 2>/dev/null; then echo wsl; else echo linux; fi ;;
+    *) echo linux ;;
+  esac
+}
+
+# Matériel → HW_GPU (nvidia | apple | none), HW_GPU_NAME, HW_VRAM_MB, HW_RAM_MB
+detect_hw() {
+  local os=$1 line
+  HW_GPU=none HW_GPU_NAME="" HW_VRAM_MB=0 HW_RAM_MB=0
+  case "$os" in
+    macos)
+      HW_RAM_MB=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1048576 ))
+      if [ "$(uname -m)" = arm64 ]; then
+        HW_GPU=apple
+        HW_GPU_NAME=$(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo "Apple Silicon")
+        HW_VRAM_MB=$HW_RAM_MB # mémoire unifiée
+      fi
+      return 0 ;;
+    windows)
+      HW_RAM_MB=$(powershell.exe -NoProfile -Command "[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1MB)" 2>/dev/null | tr -d '\r') ;;
+    *)
+      HW_RAM_MB=$(( $(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null || echo 0) / 1024 )) ;;
+  esac
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    line=$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -d '\r')
+    if [ -n "$line" ]; then
+      HW_GPU=nvidia
+      HW_GPU_NAME=$(echo "${line%,*}" | sed 's/ *$//')
+      HW_VRAM_MB=$(echo "${line##*,}" | tr -d ' ')
+    fi
+  fi
+}
+
+# Écrit KEY=valeur dans .env seulement si la clé est absente ou vide (jamais d'écrasement)
+env_set() {
+  local key=$1 value=$2 cur
+  cur=$(env_get "$key")
+  if [ -n "$cur" ]; then echo "  $key gardé ($cur)"; return 0; fi
+  if grep -q "^$key=" .env; then
+    awk -v k="$key" -v v="$value" 'index($0, k "=") == 1 {print k "=" v; next} {print}' .env > .env.tmp && mv .env.tmp .env
+  else
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+  echo "  $key=$value"
+}
+
+# Dossier personnel, au format de la machine (premier chemin accessible aux dossiers liés)
+default_mount() {
+  case "$1" in
+    windows) printf '%s' "${USERPROFILE:-C:\\Users\\$USERNAME}" ;;
+    *) printf '%s' "$HOME" ;;
+  esac
+}
+
+cmd_setup() {
+  printf '\n\033[1;33m  ATELIER\033[0m — installation\n\n'
+  local os; os=$(detect_os)
+  ok "Système : $os"
+
+  # Docker : déjà installé, on ne l'installe pas
+  if ! command -v docker >/dev/null; then
+    case "$os" in
+      macos | windows) die "Docker n'est pas installé : installe Docker Desktop (https://www.docker.com/products/docker-desktop/), lance-le, puis relance make setup." ;;
+      *) die "Docker n'est pas installé : https://docs.docker.com/engine/install/ (puis relance make setup)." ;;
+    esac
+  fi
+  docker info >/dev/null 2>&1 || die "Docker ne répond pas : lance Docker Desktop (ou « sudo systemctl start docker »), puis relance make setup."
+  ok "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null)"
+
+  detect_hw "$os"
+  case "$HW_GPU" in
+    nvidia) ok "Carte graphique : $HW_GPU_NAME ($((HW_VRAM_MB / 1024)) Go)" ;;
+    apple) ok "Puce : $HW_GPU_NAME, $((HW_VRAM_MB / 1024)) Go de mémoire unifiée" ;;
+    none) warn "Pas de carte graphique NVIDIA : Atelier tournera sur le processeur (plus lent, petits modèles)." ;;
+  esac
+  [ "${HW_RAM_MB:-0}" -gt 0 ] && ok "Mémoire vive : $((HW_RAM_MB / 1024)) Go"
+
+  # Prérequis propres à chaque machine
+  if [ "$HW_GPU" = nvidia ]; then
+    if docker run --rm --gpus all ubuntu:24.04 nvidia-smi -L >/dev/null 2>&1; then
+      ok "La carte NVIDIA est visible dans Docker"
+    else
+      case "$os" in
+        linux) die "La carte NVIDIA n'est pas visible dans Docker : installe nvidia-container-toolkit (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), puis « sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker »." ;;
+        *) die "La carte NVIDIA n'est pas visible dans Docker : mets à jour le pilote NVIDIA et utilise Docker Desktop avec WSL2." ;;
+      esac
+    fi
+  fi
+  if [ "$HW_GPU" = apple ]; then
+    # Docker n'a pas accès au GPU d'un Mac : Ollama tourne sur la machine
+    if ! command -v ollama >/dev/null && [ ! -d /Applications/Ollama.app ]; then
+      die "Sur Mac, Atelier utilise l'application Ollama (elle seule a accès au GPU) : installe-la depuis https://ollama.com/download, ouvre-la, puis relance make setup."
+    fi
+    curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1 && ok "Ollama tourne sur le Mac" || warn "Ollama n'est pas lancé : ouvre l'application Ollama (Atelier l'attendra)."
+  fi
+
+  # .env : complété, jamais écrasé
+  cmd_init
+  title "Réglages (.env)"
+  case "$os" in macos) env_set ATELIER_HOST_OS macos ;; windows) env_set ATELIER_HOST_OS windows ;; *) env_set ATELIER_HOST_OS linux ;; esac
+  env_set ATELIER_GPU "$HW_GPU"
+  [ -n "$HW_GPU_NAME" ] && env_set ATELIER_HW_GPU_NAME "$HW_GPU_NAME"
+  [ "$HW_GPU" != none ] && env_set ATELIER_HW_VRAM_MB "$HW_VRAM_MB"
+  if [ "$HW_GPU" = apple ]; then
+    env_set ATELIER_HW_RAM_MB "$HW_RAM_MB" # le container ne voit pas la mémoire du Mac
+    env_set ATELIER_OLLAMA external
+    env_set ATELIER_OLLAMA_URL http://host.docker.internal:11434
+  fi
+  if [ "$HW_GPU" != nvidia ] && [ "$(env_get ATELIER_REQUIRE_GPU)" = true ]; then
+    awk '/^ATELIER_REQUIRE_GPU=/ {print "ATELIER_REQUIRE_GPU=false"; next} {print}' .env > .env.tmp && mv .env.tmp .env
+    echo "  ATELIER_REQUIRE_GPU=false (pas de carte NVIDIA)"
+  fi
+  env_set ATELIER_MOUNTS "$(default_mount "$os")"
+
+  # Windows : WSL limite la RAM de Docker à la moitié par défaut
+  if [ "$os" = windows ] && [ "${HW_RAM_MB:-0}" -ge 49152 ]; then
+    local docker_gb; docker_gb=$(( $(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0) / 1073741824 ))
+    [ "$docker_gb" -lt 38 ] && warn "Docker n'a accès qu'à $docker_gb Go de RAM : pour les gros modèles, crée %USERPROFILE%\\.wslconfig avec « [wsl2] memory=40GB », puis « wsl --shutdown » (voir README)."
+  fi
+
+  title "Construction et démarrage"
+  prepare
+  compose build && cleanup || die "La construction a échoué (voir ci-dessus)."
+  compose up -d || die "Le démarrage a échoué (make logs)."
+  wait_ready
+
+  # Profil choisi pour cette machine (les modèles se téléchargent dans l'interface)
+  compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(({profile:p})=>{
+    const s=[["Discuter, coder, web",p.daily],["Réfléchir",p.modes.reflechi],["Gros code",p.modes.code_plus],["Recherches longues",p.modes.deep]];
+    console.log("\n  Réglage recommandé : "+p.tier);
+    for (const [k,v] of s) console.log("   · "+k.padEnd(22)+v);
+    for (const n of p.notes) console.log("   ⚠ "+n);
+  }).catch(()=>{})' 2>/dev/null
+  echo
+  ok "Atelier est prêt → $URL"
+  echo "  Ouvre-le : il propose de télécharger les modèles adaptés à ta machine (réglages : puce en haut à droite)."
+  [ -t 1 ] && cmd_open
+  return 0
+}
+
+# Ollama : dans le container, ou sur la machine (Mac, ATELIER_OLLAMA=external)
+external_ollama() { [ "$(env_get ATELIER_OLLAMA)" = external ]; }
+ollama_run() {
+  if external_ollama; then
+    command -v ollama >/dev/null || die "Commande ollama introuvable sur la machine (application Ollama)."
+    ollama "$@"
+  else
+    need_running
+    cexec ollama "$@"
+  fi
 }
 
 # ── Point d'entrée ───────────────────────────────────────────────────────────
