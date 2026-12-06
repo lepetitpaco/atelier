@@ -2,7 +2,7 @@
   "name": "atelier",
   "version": "1.0.0",
   "private": true,
-  "description": "Atelier — assistant IA 100 % local (Ollama + SearXNG + Postgres/pgvector), interface custom",
+  "description": "Atelier — assistant IA 100 % local (Ollama + SQLite, un seul container), interface custom",
   "scripts": {
     "dev": "next dev -H 0.0.0.0",
     "build": "next build",
