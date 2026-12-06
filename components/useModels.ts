@@ -86,6 +86,26 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
     onChanged();
   };
 
+  /** Plusieurs d'un coup (#26), même garde : premier clic arme, second supprime, l'un après l'autre. */
+  const removeMany = async (names: string[]) => {
+    const key = "*";
+    if (armed !== key) {
+      setArmed(key);
+      setTimeout(() => setArmed((a) => (a === key ? null : a)), 3000);
+      return;
+    }
+    setArmed(null);
+    for (const name of names) {
+      try {
+        await api.deleteModel(name);
+      } catch (e) {
+        setErr((e as Error).message);
+      }
+    }
+    load();
+    onChanged();
+  };
+
   const warm = async (name: string) => {
     setBusy(name);
     try {
@@ -123,7 +143,7 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
 
   const pulling = Object.entries(pulls).filter(([, p]) => !p.done && !p.error);
 
-  return { info, err, setErr, load, pulls, pulling, pull, remove, armed, warm, unload, busy, setMode, resetModes };
+  return { info, err, setErr, load, pulls, pulling, pull, remove, removeMany, armed, warm, unload, busy, setMode, resetModes };
 }
 
 export type ModelsState = ReturnType<typeof useModels>;

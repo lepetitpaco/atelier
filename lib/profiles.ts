@@ -48,6 +48,11 @@ export const NEEDS: Record<string, Need> = {
   "qwen3.8:27b": { gb32k: 19.5 },
   "qwen3.6:35b-a3b-coding": { gb32k: 24, moe: true },
   "qwen4:35b-a3b": { gb32k: 38, moe: true },
+  // Estimés (#27), à mesurer avec `ollama ps` une fois installés : poids + cache de contexte.
+  "mimo-v2.6:9b": { gb32k: 6.2, gb16k: 5.6 }, // même base que qwen3.5:9b
+  "glm-4.7-flash": { gb32k: 21.5, moe: true },
+  "inkling-2-mini:26b-a5b": { gb32k: 21, moe: true },
+  "nemotron-3.5-lightning:30b": { gb32k: 20.5, moe: true },
 };
 
 export const EMBED_GB = 0.7;
@@ -172,6 +177,26 @@ export function fitFor(hw: Hardware, id: string, fallbackGb?: number, fallbackMo
   const total = vram + Math.max(0, hw.ramGb - ramReserve(hw.ramGb));
   if (need.gb32k + EMBED_GB > total) return "too-big";
   return need.moe && vram >= MOE_MIN_VRAM_GB ? "spill" : "slow";
+}
+
+/**
+ * Pour quelle machine un modèle est fait (#27), calculé à partir des presets : la plus petite carte NVIDIA et
+ * le plus petit Mac où il tient ENTIER, et pour un MoE la plus petite carte NVIDIA où il tourne en débordant
+ * en RAM (avec 32 Go de RAM). Mémoire en Go, nominale du preset ; absent = aucun preset de la famille.
+ */
+export type Suits = { nvidia?: number; apple?: number; nvidiaSpill?: number };
+export function suitsFor(id: string, fallbackGb?: number, fallbackMoe = false): Suits {
+  const out: Suits = {};
+  const sorted = [...PRESETS].sort((a, b) => a.nominal - b.nominal);
+  for (const p of sorted) {
+    if (p.gpu === "none") continue;
+    const hw: Hardware = { gpu: p.gpu, vramGb: p.nominal, ramGb: p.gpu === "apple" ? p.nominal : 32 };
+    const fit = fitFor(hw, id, fallbackGb, fallbackMoe);
+    if (fit === "whole" && out[p.gpu] === undefined) out[p.gpu] = p.nominal;
+    if (p.gpu === "nvidia" && fit === "spill" && out.nvidiaSpill === undefined) out.nvidiaSpill = p.nominal;
+  }
+  if (out.nvidiaSpill !== undefined && out.nvidia !== undefined && out.nvidiaSpill >= out.nvidia) delete out.nvidiaSpill;
+  return out;
 }
 
 export type Profile = {

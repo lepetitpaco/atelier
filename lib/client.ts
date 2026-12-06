@@ -1,5 +1,6 @@
 /** Appels API côté navigateur + regroupement des messages pour l'affichage. Aucun import serveur. */
 import type { CatalogModel, Mode } from "./catalog";
+import type { Suits } from "./profiles";
 import type { ChatRequest, ContextInfo, RunStats, StreamEvent, UiToolEvent } from "./types";
 import { LOCALE, translate, type Lang } from "./i18n";
 
@@ -50,7 +51,7 @@ export type GpuInfo = { name: string; vramTotalMb: number; vramUsedMb: number; u
 export type LoadedModel = { name: string; size: number; sizeVram: number; gpuPercent: number; contextLength?: number };
 export type InstalledModel = { name: string; size: number; parameterSize?: string; quantization?: string; family?: string };
 export type MachineFit = "whole" | "spill" | "slow" | "too-big";
-export type CatalogEntry = CatalogModel & { installed: boolean; fit: "gpu" | "hybrid"; machineFit: MachineFit | null };
+export type CatalogEntry = CatalogModel & { installed: boolean; fit: "gpu" | "hybrid"; machineFit: MachineFit | null; suits: Suits };
 export type ProfileNote = { key: "ctx16k" | "tiny" | "cpu" | "forcedOther" | "noDeep"; vars?: Record<string, string | number> };
 export type PresetInfo = { id: string; label: string; labelEn: string; gpu: "nvidia" | "apple" | "none"; examples: string[] };
 export type WarmupState = { state: "idle" | "loading" | "ready" | "missing" | "error" | "cancelled"; model: string; gpuPercent?: number; error?: string };
