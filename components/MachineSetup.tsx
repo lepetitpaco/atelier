@@ -128,6 +128,14 @@ export function MachineSetup({ m }: { m: ModelsState }) {
             </li>
           );
         })}
+        {/* Le modèle d'indexation (#26) : une pièce du moteur, pas un modèle de discussion. Téléchargé avec le reste. */}
+        <li className="embed-line">
+          <div className="grow">
+            <b>{t("machine.embed")}</b>
+            <div className="muted small">{t("machine.embedHelp")}</div>
+          </div>
+          <span className={`chip ${isInstalled(info.embedModel) ? "chip-ok" : "chip-warn"}`}>{isInstalled(info.embedModel) ? t("roles.installed") : t("roles.missing")}</span>
+        </li>
       </ul>
 
       {p.notes.length > 0 && (

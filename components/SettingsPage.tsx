@@ -5,7 +5,7 @@ import { ArrowLeft, Boxes, Cpu, Download, ExternalLink, Languages, RotateCcw, Sl
 import type { Capability, Mode } from "@/lib/catalog";
 import { formatBytes, type CatalogEntry, type MachineFit } from "@/lib/client";
 import { modeHint, modeLabel, type Key } from "@/lib/i18n";
-import { rolesByModel } from "@/lib/profiles";
+import { planModels, sameName } from "@/lib/modelplan";
 import { MODE_ICONS } from "./icons";
 import { useT } from "./I18n";
 import { MachineSetup } from "./MachineSetup";
@@ -146,7 +146,11 @@ function ModesTab({ m }: { m: ModelsState }) {
   );
 }
 
-/** Bibliothèque : pour ta machine, aussi sur le disque, autres modèles (repliés, filtrables), ajout par nom. */
+/**
+ * Onglet Modèles (#26), organisé autour de ce qu'il y a à faire : ce qui sert, ce qui manque, ce qui ne sert
+ * plus (avec la place libérée), puis en option d'autres modèles. Le modèle d'indexation n'y figure pas :
+ * il ne discute pas, il est dans Ta machine.
+ */
 function ModelsTab({ m }: { m: ModelsState }) {
   const { t, tp, lang } = useT();
   const info = m.info!;
@@ -155,30 +159,20 @@ function ModelsTab({ m }: { m: ModelsState }) {
   const [custom, setCustom] = useState("");
   const [showAllOthers, setShowAllOthers] = useState(false);
 
-  const same = (a: string, b: string) => a === b || a === `${b}:latest` || `${a}:latest` === b;
-  const pack = p?.pack ?? [];
-  const inPack = (id: string) => pack.some((x) => same(x, id));
+  const plan = useMemo(() => planModels({ installed: info.installed, modes: info.modes, embed: info.embedModel }), [info]);
+  const entry = (id: string) => info.catalog.find((c) => sameName(c.id, id));
+  const modeNames = (ids: string[]) => ids.map((id) => info.modes.find((x) => x.id === id)).filter((x): x is Mode => !!x).map((x) => modeLabel(x, lang)).join(" · ");
+  const needed = (id: string) => [...plan.used, ...plan.missing].some((u) => sameName(u.id, id)) || sameName(id, info.embedModel);
+  const missingGb = plan.missing.reduce((n, u) => n + (entry(u.id)?.sizeGb ?? 0), 0);
+  const pullingMissing = plan.missing.some((u) => m.pulls[u.id] && !m.pulls[u.id].done && !m.pulls[u.id].error);
+  const unusedBytes = plan.unused.reduce((n, u) => n + u.bytes, 0);
 
-  // Usages de chaque modèle du réglage, en mots simples
-  const roleText = useMemo(() => {
-    const out: Record<string, string> = {};
-    if (p) for (const g of rolesByModel(p)) out[g.id] = g.roles.map((r) => t(`roles.${r}` as Key)).join(" · ");
-    out[info.embedModel] = t("lib.embedRole");
-    return out;
-  }, [p, info.embedModel, t]);
-
-  const packed = pack.map((id) => info.catalog.find((c) => same(c.id, id))).filter((c): c is CatalogEntry => !!c);
-  // Le modèle d'indexation à part : il ne discute pas, il sert à retrouver (mémoire, dossiers liés).
-  const mine = packed.filter((c) => !c.caps.includes("embed"));
-  const embedModel = info.catalog.find((c) => same(c.id, info.embedModel));
-  const alsoInstalled = info.catalog.filter((c) => c.installed && !inPack(c.id));
-  const notCatalog = info.installed.filter((i) => !info.catalog.some((c) => same(i.name, c.id)));
-  // Autres modèles : par défaut seulement les vraies alternatives, celles qui passent sur la machine
+  // Essayer d'autres modèles : par défaut seulement les vraies alternatives, celles qui passent sur la machine
   // et ne sont pas plus petites que le modèle du quotidien (un plus petit ne ferait pas mieux).
   // Les plus petits et les trop gros restent accessibles derrière « Voir aussi… ».
-  const dailySize = info.catalog.find((c) => p && same(c.id, p.daily))?.sizeGb ?? 0;
+  const dailySize = (p && entry(p.daily)?.sizeGb) ?? 0;
   const isAlternative = (c: CatalogEntry) => c.machineFit !== "too-big" && c.sizeGb >= dailySize;
-  const othersAll = info.catalog.filter((c) => !c.installed && !inPack(c.id) && !c.caps.includes("embed"));
+  const othersAll = info.catalog.filter((c) => !c.installed && !needed(c.id) && !c.caps.includes("embed"));
   const hiddenCount = othersAll.filter((c) => !isAlternative(c)).length;
   const others = othersAll
     .filter((c) => showAllOthers || isAlternative(c))
@@ -189,62 +183,91 @@ function ModelsTab({ m }: { m: ModelsState }) {
 
   return (
     <>
+      <p className="muted small">{t("lib.about")}</p>
+
       <section className="panel">
         <div className="section-head">
-          <span className="bullet" /> {t("lib.mine")}
+          <span className="bullet" /> {t("lib.used")}
         </div>
-        <p className="muted small">{t("lib.mineHelp")}</p>
+        <p className="muted small">{t("lib.usedHelp")}</p>
         <div className="catalog">
-          {mine.map((c) => (
-            <ModelCard key={c.id} model={c} m={m} roles={roleText[c.id]} />
-          ))}
+          {plan.used.map((u) => {
+            const c = entry(u.id);
+            return c ? (
+              <ModelCard key={u.id} model={c} m={m} roles={modeNames(u.modes)} />
+            ) : (
+              <div key={u.id} className="loaded">
+                <code>{u.id}</code>
+                <span className="muted small">{modeNames(u.modes)}</span>
+              </div>
+            );
+          })}
         </div>
+        {plan.used.length === 0 && <p className="muted small">{t("lib.usedNone")}</p>}
       </section>
 
-      {embedModel && (
+      {plan.missing.length > 0 && (
         <section className="panel">
           <div className="section-head">
-            <span className="bullet" /> {t("lib.embed")}
+            <span className="bullet" /> {t("lib.missing")}
           </div>
-          <p className="muted small">{t("lib.embedHelp")}</p>
+          <p className="muted small">{t("lib.missingHelp")}</p>
           <div className="catalog">
-            <ModelCard model={embedModel} m={m} />
+            {plan.missing.map((u) => {
+              const c = entry(u.id);
+              return c ? (
+                <ModelCard key={u.id} model={c} m={m} roles={modeNames(u.modes)} />
+              ) : (
+                <div key={u.id} className="loaded">
+                  <code>{u.id}</code>
+                  <span className="muted small">{modeNames(u.modes)}</span>
+                </div>
+              );
+            })}
           </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={pullingMissing}
+            onClick={async () => {
+              for (const u of plan.missing) await m.pull(u.id); // l'un après l'autre
+            }}
+          >
+            <Download size={15} /> {pullingMissing ? t("pack.downloading") : t("pack.download", { size: missingGb.toFixed(0) })}
+          </button>
         </section>
       )}
 
-      {(alsoInstalled.length > 0 || notCatalog.length > 0) && (
+      {plan.unused.length > 0 && (
         <section className="panel">
           <div className="section-head">
-            <span className="bullet" /> {t("lib.installed")}
+            <span className="bullet" /> {t("lib.unused")}
           </div>
-          <p className="muted small">{t("lib.installedHelp")}</p>
-          <div className="catalog">
-            {alsoInstalled.map((c) => (
-              <ModelCard key={c.id} model={c} m={m} />
+          <p className="muted small">{t("lib.unusedHelp")}</p>
+          <div className="other-installed">
+            {plan.unused.map((u) => (
+              <div key={u.id} className="loaded unused-row">
+                <div className="grow">
+                  <b>{entry(u.id)?.label ?? u.id}</b>
+                  <div className="muted small">
+                    <code>{u.id}</code> · {formatBytes(u.bytes, lang)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`btn small ${m.armed === u.id ? "btn-danger" : "btn-ghost"}`}
+                  onClick={() => m.remove(u.id)}
+                  disabled={m.armed === "*"}
+                >
+                  <Trash2 size={13} /> {m.armed === u.id ? t("common.clickAgainToDelete") : t("lib.free", { size: formatBytes(u.bytes, lang) })}
+                </button>
+              </div>
             ))}
           </div>
-          {notCatalog.length > 0 && (
-            <div className="other-installed">
-              {notCatalog.map((x) => (
-                <div key={x.name} className="loaded">
-                  <code>{x.name}</code>
-                  <span className="muted small">
-                    {t("lib.notCatalog")} · {x.parameterSize} · {formatBytes(x.size, lang)}
-                  </span>
-                  <span className="spacer" />
-                  <button
-                    type="button"
-                    className={`icon-btn ${m.armed === x.name ? "danger" : ""}`}
-                    onClick={() => m.remove(x.name)}
-                    title={m.armed === x.name ? t("common.clickAgainToDelete") : t("common.delete")}
-                    aria-label={m.armed === x.name ? t("common.clickAgainToDelete") : t("common.delete")}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
+          {plan.unused.length > 1 && (
+            <button type="button" className={`btn ${m.armed === "*" ? "btn-danger" : "btn-ghost"}`} onClick={() => m.removeMany(plan.unused.map((u) => u.id))}>
+              <Trash2 size={14} /> {m.armed === "*" ? t("common.clickAgainToDelete") : t("lib.freeAll", { size: formatBytes(unusedBytes, lang) })}
+            </button>
           )}
         </section>
       )}

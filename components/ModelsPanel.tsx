@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight, Cpu, Download, Gauge, Loader2, X } from "lucide-react";
+import { ArrowRight, Cpu, Download, Gauge, HardDrive, Loader2, X } from "lucide-react";
 import { formatBytes } from "@/lib/client";
+import { planModels } from "@/lib/modelplan";
 import { useT } from "./I18n";
 import { useMachineLine } from "./MachineSetup";
 import { useModels } from "./useModels";
@@ -20,6 +21,8 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
   const vramPct = gpu ? Math.round((gpu.vramUsedMb / gpu.vramTotalMb) * 100) : 0;
   const p = info?.profile;
   const missing = p ? p.pack.filter((id) => !info!.installed.some((i) => i.name === id || i.name === `${id}:latest`)) : [];
+  // Atelier propose de lui-même de faire de la place (#26) quand des modèles ne servent à aucun mode.
+  const unusedBytes = info ? planModels({ installed: info.installed, modes: info.modes, embed: info.embedModel }).unused.reduce((n, u) => n + u.bytes, 0) : 0;
 
   return (
     <aside className={`drawer ${open ? "open" : ""}`} aria-hidden={!open}>
@@ -107,6 +110,16 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                 </div>
               ))}
             </section>
+          )}
+
+          {unusedBytes > 0 && (
+            <a className="banner small unused-banner" href="/settings?tab=models">
+              <HardDrive size={14} />
+              <span className="grow">{t("panel.unused", { size: formatBytes(unusedBytes, lang) })}</span>
+              <span className="linklike">
+                {t("panel.unusedLink")} <ArrowRight size={13} />
+              </span>
+            </a>
           )}
 
           {p && (
