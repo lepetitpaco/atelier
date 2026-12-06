@@ -1,6 +1,8 @@
 /**
  * Tâches de fond après une réponse : embeddings, titre, mémoire automatique.
  * Une seule file, et toujours avec le modèle déjà chargé (pas de rechargement en VRAM = pas d'attente).
+ * Même taille de contexte que la conversation (num_ctx par défaut) : en changer ferait recharger le
+ * modèle par Ollama, deux fois par réponse (constaté dans les journaux, voir #5).
  */
 import { config } from "./config";
 import { db } from "./db";
@@ -47,7 +49,6 @@ export function cleanTitle(raw: string): string {
 export async function generateTitle(conversationId: string, model: string, userText: string, answerText: string) {
   const raw = await chatOnce({
     model,
-    numCtx: 4096,
     messages: [
       {
         role: "system",
@@ -102,7 +103,6 @@ export async function extractMemories(conversationId: string, projectId: string 
   const known = (await listMemories({ projectId })).slice(0, 80).map((m) => `- ${m.content}`).join("\n") || "(rien)";
   const raw = await chatOnce({
     model,
-    numCtx: 8192,
     format: MEMORY_SCHEMA,
     messages: [
       {
