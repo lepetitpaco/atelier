@@ -18,11 +18,15 @@ const shorten = (m: OllamaMessage, max: number): OllamaMessage =>
   m.role === "tool" && m.content.length > max ? { ...m, content: `${m.content.slice(0, max)}\n[… résultat raccourci]` } : m;
 
 /**
- * Résultats d'outils anciens (au-delà des `recent` derniers messages) raccourcis à `max` caractères.
- * Même règle pour l'envoi au modèle et pour la jauge de contexte. Pure, testée.
+ * Résultats d'outils des échanges précédents (avant la dernière question) raccourcis à `max`
+ * caractères ; ceux de l'échange en cours sont gérés par les notes de lecture (lib/workmem.ts).
+ * Règle stable pendant une réponse : le début du contexte ne bouge pas d'une étape à l'autre, et
+ * Ollama réutilise son cache au lieu de tout retraiter (une fenêtre glissante l'invalidait à chaque
+ * étape, ~35 s de retraitement par étape avec Code+). Même règle pour l'envoi et la jauge. Pure, testée.
  */
-export function shrinkOldTools(messages: OllamaMessage[], max = 1500, recent = 6): OllamaMessage[] {
-  return messages.map((m, i) => (messages.length - i > recent ? shorten(m, max) : m));
+export function shrinkOldTools(messages: OllamaMessage[], max = 1500): OllamaMessage[] {
+  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+  return messages.map((m, i) => (i < lastUser ? shorten(m, max) : m));
 }
 
 /**

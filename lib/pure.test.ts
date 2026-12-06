@@ -83,7 +83,18 @@ test("contexte : coupe de compactage et budget", () => {
   assert.ok(sent.some((m) => m.content === "analyse le code"));
   assert.ok(estimateMessages(sent) <= 20_000 + 15_000); // les 3 derniers messages restent entiers
   // La jauge compte les vieux résultats raccourcis, comme l'envoi
-  assert.ok(estimateMessages(shrinkOldTools(big)) < estimateMessages(big) / 3);
+  // Échange en cours : intact (géré par les notes de lecture), pour garder le cache d'Ollama stable
+  assert.equal(shrinkOldTools(big).at(-2)?.content.length, 15_000);
+  // Échanges précédents : raccourcis, et la règle ne bouge pas quand l'échange en cours grandit
+  const older = [
+    { role: "user" as const, content: "q1" },
+    ...Array.from({ length: 10 }, () => ({ role: "tool" as const, content: "y".repeat(15_000) })),
+    { role: "assistant" as const, content: "r1" },
+    { role: "user" as const, content: "q2" },
+  ];
+  assert.ok(estimateMessages(shrinkOldTools(older)) < estimateMessages(older) / 5);
+  const grown = [...older, { role: "tool" as const, content: "z".repeat(15_000) }];
+  assert.deepEqual(shrinkOldTools(grown).slice(0, older.length), shrinkOldTools(older));
   // Compactage : peu de messages, on peut garder seulement le dernier échange
   const rowsBig = big.map(({ role }) => ({ role })) as Pick<MessageRow, "role">[];
   assert.equal(pickCompactionCut(rowsBig, 6), -1);
