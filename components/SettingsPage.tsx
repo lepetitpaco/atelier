@@ -110,10 +110,28 @@ function ModesTab({ m }: { m: ModelsState }) {
           <RotateCcw size={13} /> {t("modes.reset")}
         </button>
       </div>
+      <p className="muted small">{t("modes.help")}</p>
       <div className="modes-table">
         {info.modes.map((mode: Mode) => {
           const Icon = MODE_ICONS[mode.icon];
-          const options = new Set([mode.model, ...chatModels.map((c) => c.name), ...info.catalog.filter((c) => !c.caps.includes("embed")).map((c) => c.id)]);
+          // Recommander et rendre le choix clair (#27) : le recommandé pour la machine, puis ceux suggérés pour
+          // ce mode, puis tout le reste. Chacun choisit ; rien n'est retiré de la liste.
+          const rec = info.profile?.modes[mode.id as keyof NonNullable<typeof info.profile>["modes"]];
+          const chat = info.catalog.filter((c) => !c.caps.includes("embed"));
+          const label = (id: string) => chat.find((c) => sameName(c.id, id))?.label ?? id;
+          // Suggérés ET raisonnables sur cette machine : ni trop gros, ni très lents, ni plus faibles que le modèle du quotidien.
+          const dailyGb = info.profile ? (chat.find((c) => sameName(c.id, info.profile!.daily))?.sizeGb ?? 0) : 0;
+          const suggestedIds = chat
+            .filter((c) => c.suggested?.includes(mode.id) && (c.machineFit === "whole" || c.machineFit === "spill") && c.sizeGb >= dailyGb && !(rec && sameName(c.id, rec)))
+            .map((c) => c.id);
+          const taken = new Set([rec, ...suggestedIds].filter(Boolean).map((x) => x!));
+          const rest = [...new Set([mode.model, ...chatModels.map((c) => c.name), ...chat.map((c) => c.id)])].filter((o) => ![...taken].some((x) => sameName(x, o)));
+          const opt = (o: string) => (
+            <option key={o} value={o}>
+              {label(o)}
+              {has(o) ? "" : t("models.toDownloadSuffix")}
+            </option>
+          );
           return (
             <div key={mode.id} className="mode-row">
               <Icon size={16} className="mode-row-icon" />
@@ -122,12 +140,9 @@ function ModesTab({ m }: { m: ModelsState }) {
                 <small>{modeHint(mode, lang)}</small>
               </div>
               <select value={mode.model} onChange={(e) => m.setMode(mode.id, { model: e.target.value })} aria-label={modeLabel(mode, lang)}>
-                {[...options].map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                    {has(o) ? "" : t("models.toDownloadSuffix")}
-                  </option>
-                ))}
+                {rec && <optgroup label={t("modes.group.recommended")}>{opt(rec)}</optgroup>}
+                {suggestedIds.length > 0 && <optgroup label={t("modes.group.suggested")}>{suggestedIds.map(opt)}</optgroup>}
+                {rest.length > 0 && <optgroup label={t("modes.group.others")}>{rest.map(opt)}</optgroup>}
               </select>
               <label className="switch" title={t("models.thinkTitle")}>
                 <input type="checkbox" checked={mode.think} onChange={(e) => m.setMode(mode.id, { think: e.target.checked })} />
@@ -253,6 +268,19 @@ function ModelsTab({ m }: { m: ModelsState }) {
                     <code>{u.id}</code> · {formatBytes(u.bytes, lang)}
                   </div>
                 </div>
+                <select
+                  className="use-for"
+                  value=""
+                  aria-label={`${t("lib.useFor")} ${entry(u.id)?.label ?? u.id}`}
+                  onChange={(e) => e.target.value && m.setMode(e.target.value, { model: u.id })}
+                >
+                  <option value="">{t("lib.useFor")}</option>
+                  {info.modes.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {modeLabel(x, lang)}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   className={`btn small ${m.armed === u.id ? "btn-danger" : "btn-ghost"}`}

@@ -4,7 +4,7 @@ import { deleteModel, gpuInfo, listInstalled, listLoaded, sameModel } from "@/li
 import { getModes } from "@/lib/modes";
 import { warmupState } from "@/lib/warmup";
 import { currentProfile } from "@/lib/hardware";
-import { fitFor } from "@/lib/profiles";
+import { fitFor, suitsFor } from "@/lib/profiles";
 import { fail, isModelName, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,7 @@ export async function GET() {
     fit: m.caps.includes("embed") ? "gpu" : fitsInVram(m.sizeGb, vramGb, kvCacheGb(m, config.contextTokens)),
     // Comment il tourne sur CETTE machine (la vraie, pas le réglage imposé) : étiquette de la bibliothèque (#24)
     machineFit: m.caps.includes("embed") ? "whole" : profile ? (fitFor(profile.hardware, m.id, m.sizeGb) ?? null) : null,
+    suits: m.caps.includes("embed") ? {} : suitsFor(m.id, m.sizeGb),
   }));
   return json({
     ollama: installed !== null,

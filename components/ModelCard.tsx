@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Download, HardDrive, Loader2, Rocket, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Download, HardDrive, Loader2, Rocket, Trash2 } from "lucide-react";
 import type { CatalogEntry, MachineFit } from "@/lib/client";
-import { modelBlurb, type Key } from "@/lib/i18n";
+import { modeLabel, modelBlurb, type Key } from "@/lib/i18n";
 import { useT } from "./I18n";
 import type { ModelsState } from "./useModels";
 
@@ -25,6 +25,23 @@ export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; 
   const isLoaded = info.loaded.some((l) => l.name === model.id || l.name === `${model.id}:latest`);
   const pct = lang === "fr" ? " %" : "%";
   const embed = model.caps.includes("embed");
+  // Recommander et rendre le choix clair (#27) : à quoi on le suggère, pour quelle machine, et un mot
+  // honnête quand il n'irait pas bien sur celle-ci. Jamais d'interdiction : chacun choisit.
+  const suggested = (model.suggested ?? []).map((id) => info.modes.find((x) => x.id === id)).filter((x) => !!x).map((x) => modeLabel(x!, lang));
+  const suits = [
+    model.suits?.nvidia !== undefined ? t("suits.nvidia", { n: model.suits.nvidia }) : null,
+    model.suits?.apple !== undefined ? t("suits.apple", { n: model.suits.apple }) : null,
+  ].filter(Boolean);
+  const daily = info.profile ? info.catalog.find((c) => c.id === info.profile!.daily) : undefined;
+  const warn = model.installed || embed
+    ? null
+    : model.machineFit === "too-big"
+      ? t("warn.tooBig")
+      : model.machineFit === "slow"
+        ? t("warn.slow")
+        : daily && daily.id !== model.id && model.sizeGb < daily.sizeGb && !(model.suggested ?? []).some((x) => x === "code_plus" || x === "deep")
+          ? t("warn.weaker", { name: daily.label })
+          : null;
   return (
     <article className={`model-card ${model.installed ? "installed" : ""} ${model.machineFit === "too-big" ? "dim" : ""}`}>
       <header>
@@ -35,6 +52,7 @@ export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; 
         <FitChip fit={model.machineFit} gpu={gpu} />
       </header>
       {roles && <div className="model-roles small">{roles}</div>}
+      {!roles && suggested.length > 0 && <div className="model-suggested small">{t("suggested.for", { modes: suggested.join(" · ") })}</div>}
       <div className="model-meta">
         <span>
           <HardDrive size={12} /> {t("unit.gb", { n: model.sizeGb })}
@@ -49,6 +67,17 @@ export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; 
         ))}
       </div>
       <p className="model-blurb">{modelBlurb(model, lang)}</p>
+      {!embed && (suits.length > 0 || model.suits?.nvidiaSpill !== undefined) && (
+        <p className="model-suits small muted">
+          {suits.length > 0 ? t("suits.whole", { list: suits.join(" · ") }) : t("suits.none")}
+          {model.suits?.nvidiaSpill !== undefined && <> {t("suits.spill", { n: model.suits.nvidiaSpill })}</>}
+        </p>
+      )}
+      {warn && (
+        <p className="model-warn small">
+          <AlertTriangle size={13} aria-hidden /> {warn}
+        </p>
+      )}
       <code className="model-tag">{model.id}</code>
       {pulling && (
         <div className="pull">

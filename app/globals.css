@@ -2425,3 +2425,25 @@ button.conv-row {
   border-top: 1px dashed var(--border);
   padding-top: 8px;
 }
+
+.model-suggested {
+  color: var(--cyan);
+}
+.model-suits {
+  margin: 0;
+}
+.model-warn {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--warn);
+}
+.model-warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+.unused-row .use-for {
+  min-height: 36px;
+  max-width: 100%;
+}

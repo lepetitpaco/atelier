@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planModels, sameName } from "./modelplan";
+import { suitsFor } from "./profiles";
+import { CATALOG } from "./catalog";
 
 const modes = [
   { id: "rapide", model: "qwen3.5:9b" },
@@ -47,4 +49,25 @@ test("planModels : un modèle choisi à la main pour un mode n'est jamais inutil
   });
   assert.deepEqual(plan.unused, []);
   assert.equal(plan.embedReady, false);
+});
+
+test("suitsFor : pour quelle machine (#27)", () => {
+  // 9B : tient entier (contexte 32k) dès une carte de 12 Go et un Mac de 16 Go
+  const small = suitsFor("qwen3.5:9b");
+  assert.ok(small.nvidia !== undefined && small.nvidia <= 12);
+  assert.ok(small.apple !== undefined && small.apple <= 16);
+  // MoE 19 Go : entier seulement sur une grosse carte, mais tourne avant en débordant en RAM
+  const moe = suitsFor("glm-4.7-flash");
+  assert.ok(moe.nvidia !== undefined && moe.nvidia >= 24);
+  assert.ok(moe.nvidiaSpill !== undefined && moe.nvidiaSpill < moe.nvidia!);
+  // Un dense ne « déborde » jamais utilement
+  assert.equal(suitsFor("devstral-small-2:24b").nvidiaSpill, undefined);
+});
+
+test("catalogue : chaque modèle de discussion dit à quoi on le suggère, avec des modes qui existent", () => {
+  const modes = ["rapide", "polyvalent", "reflechi", "code", "code_plus", "web", "deep"];
+  for (const m of CATALOG.filter((c) => !c.caps.includes("embed"))) {
+    assert.ok(m.suggested && m.suggested.length > 0, m.id);
+    for (const x of m.suggested!) assert.ok(modes.includes(x), `${m.id} → ${x}`);
+  }
 });
