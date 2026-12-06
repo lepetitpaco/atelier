@@ -7,6 +7,8 @@ import { langFromName, readTextFile, type CatalogEntry, type InstalledModel } fr
 import { MODE_ICONS } from "./icons";
 import { LinkChips, LinkInput, useLinks, type PendingLink } from "./LinkedPaths";
 import { api } from "@/lib/client";
+import { useT } from "./I18n";
+import { modeHint, modeLabel } from "@/lib/i18n";
 
 export type ComposerHandle = { fill: (text: string) => void; focus: () => void };
 type Attachment = { name: string; content: string };
@@ -39,6 +41,7 @@ export const Composer = forwardRef<
   { streaming, conversationId, modes, modeId, installed, catalog, web, status, onMode, onWeb, onSend, onForce, queue, onUnqueue, onStop, onOpenModels },
   ref,
 ) {
+  const { t, tp, lang } = useT();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
@@ -51,8 +54,8 @@ export const Composer = forwardRef<
   const menuRef = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(ref, () => ({
-    fill: (t) => {
-      setText(t);
+    fill: (s) => {
+      setText(s);
       requestAnimationFrame(() => area.current?.focus());
     },
     focus: () => area.current?.focus(),
@@ -86,7 +89,7 @@ export const Composer = forwardRef<
     setErr(null);
     for (const f of Array.from(list)) {
       try {
-        const content = await readTextFile(f);
+        const content = await readTextFile(f, undefined, lang);
         setFiles((prev) => [...prev.filter((p) => p.name !== f.name), { name: f.name, content }]);
       } catch (e) {
         setErr((e as Error).message);
@@ -124,7 +127,7 @@ export const Composer = forwardRef<
 
   /** Remet un message de la file dans le champ pour le modifier. */
   const editQueued = (i: number) => {
-    setText((t) => (t.trim() ? `${queue[i]}\n\n${t}` : queue[i]));
+    setText((cur) => (cur.trim() ? `${queue[i]}\n\n${cur}` : queue[i]));
     onUnqueue(i);
     requestAnimationFrame(() => area.current?.focus());
   };
@@ -146,21 +149,19 @@ export const Composer = forwardRef<
       {queue.length > 0 && (
         <div className="queue" aria-live="polite">
           <div className="queue-head">
-            <span>
-              {queue.length} message{queue.length > 1 ? "s" : ""} en attente · partira{queue.length > 1 ? "nt" : ""} ensemble à la fin de la réponse
-            </span>
+            <span>{tp("composer.queue", queue.length)}</span>
             {streaming && (
-              <button type="button" className="linklike" onClick={force} title="Arrête la réponse et repart avec tout (Ctrl+Entrée)">
-                Envoyer maintenant
+              <button type="button" className="linklike" onClick={force} title={t("composer.sendNowTitle")}>
+                {t("composer.sendNow")}
               </button>
             )}
           </div>
           {queue.map((q, i) => (
             <div key={i} className="queue-item">
-              <button type="button" className="queue-text" onClick={() => editQueued(i)} title="Modifier">
+              <button type="button" className="queue-text" onClick={() => editQueued(i)} title={t("common.edit")}>
                 {q.length > 160 ? `${q.slice(0, 160)}…` : q}
               </button>
-              <button type="button" className="icon-btn" onClick={() => onUnqueue(i)} aria-label="Retirer de la file">
+              <button type="button" className="icon-btn" onClick={() => onUnqueue(i)} aria-label={t("composer.unqueue")}>
                 <X size={13} />
               </button>
             </div>
@@ -192,7 +193,7 @@ export const Composer = forwardRef<
             {files.map((f) => (
               <span key={f.name} className="attachment">
                 <FileText size={13} /> {f.name}
-                <button type="button" onClick={() => setFiles((p) => p.filter((x) => x.name !== f.name))} aria-label={`Retirer ${f.name}`}>
+                <button type="button" onClick={() => setFiles((p) => p.filter((x) => x.name !== f.name))} aria-label={t("common.removeName", { name: f.name })}>
                   <X size={12} />
                 </button>
               </span>
@@ -203,7 +204,7 @@ export const Composer = forwardRef<
           ref={area}
           value={text}
           rows={1}
-          placeholder={streaming ? "Écris la suite : Entrée = à la fin de la réponse · Ctrl+Entrée = tout de suite" : `Message en mode ${mode.label}…`}
+          placeholder={streaming ? t("composer.placeholderStreaming") : t("composer.placeholder", { mode: modeLabel(mode, lang) })}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
             if (e.clipboardData.files.length) {
@@ -223,13 +224,13 @@ export const Composer = forwardRef<
           <div className="mode-picker" ref={menuRef}>
             <button type="button" className={`mode-btn ${missing ? "missing" : ""}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
               <ModeIcon size={15} />
-              <span>{mode.label}</span>
-              <span className="mode-model">{mode.id === "auto" ? "choisit seul" : mode.model}</span>
+              <span>{modeLabel(mode, lang)}</span>
+              <span className="mode-model">{mode.id === "auto" ? t("composer.autoPicks") : mode.model}</span>
               <ChevronDown size={14} />
             </button>
             {menu && (
               <div className="mode-menu" role="menu">
-                <div className="mode-menu-head">/// mode de réponse</div>
+                <div className="mode-menu-head">/// {t("composer.menuHead")}</div>
                 {modes.map((m) => {
                   const Icon = MODE_ICONS[m.icon];
                   const ok = isInstalled(m.model);
@@ -248,16 +249,22 @@ export const Composer = forwardRef<
                     >
                       <Icon size={17} className="mode-item-icon" />
                       <span className="mode-item-text">
-                        <b>{m.label}</b>
-                        <small>{m.hint}</small>
+                        <b>{modeLabel(m, lang)}</b>
+                        <small>{modeHint(m, lang)}</small>
                       </span>
                       <span className="mode-item-meta">
                         {m.id === "auto" ? (
-                          <span className="chip">selon le message</span>
+                          <span className="chip">{t("composer.perMessage")}</span>
                         ) : (
                           <>
                             <code>{m.model}</code>
-                            {!ok ? <span className="chip chip-warn">à télécharger</span> : fit === "hybrid" ? <span className="chip chip-mid">GPU+RAM</span> : <span className="chip chip-ok">100 % GPU</span>}
+                            {!ok ? (
+                              <span className="chip chip-warn">{t("common.toDownload")}</span>
+                            ) : fit === "hybrid" ? (
+                              <span className="chip chip-mid">{t("common.gpuRam")}</span>
+                            ) : (
+                              <span className="chip chip-ok">{t("common.gpuFull")}</span>
+                            )}
                           </>
                         )}
                       </span>
@@ -272,16 +279,16 @@ export const Composer = forwardRef<
                     onOpenModels();
                   }}
                 >
-                  Gérer les modèles et les modes →
+                  {t("composer.manage")}
                 </button>
               </div>
             )}
           </div>
 
-          <button type="button" className={`toggle ${web ? "on" : ""}`} onClick={() => onWeb(!web)} aria-pressed={web} title={mode.web === "force" ? "Ce mode cherche toujours sur le web" : "Autoriser la recherche web"} disabled={mode.web === "force"}>
-            <Globe size={14} /> Web
+          <button type="button" className={`toggle ${web ? "on" : ""}`} onClick={() => onWeb(!web)} aria-pressed={web} title={mode.web === "force" ? t("composer.webForced") : t("composer.webAllow")} disabled={mode.web === "force"}>
+            <Globe size={14} /> {t("composer.web")}
           </button>
-          <button type="button" className="toggle" onClick={() => fileInput.current?.click()} title="Joindre des fichiers texte ou code (ou glisser-déposer)">
+          <button type="button" className="toggle" onClick={() => fileInput.current?.click()} title={t("composer.attach")}>
             <Paperclip size={14} />
           </button>
           <button
@@ -289,7 +296,7 @@ export const Composer = forwardRef<
             className={`toggle ${linking ? "on" : ""}`}
             onClick={() => setLinking((v) => !v)}
             aria-pressed={linking}
-            title="Lier un dossier ou un fichier de ta machine (lu sur place, en lecture seule)"
+            title={t("composer.link")}
           >
             <Link2 size={14} />
           </button>
@@ -307,16 +314,16 @@ export const Composer = forwardRef<
           {streaming ? (
             <>
               {hasContent && (
-                <button type="button" className="send" onClick={submit} aria-label="Mettre en file" title="En file : partira à la fin de la réponse (Ctrl+Entrée : tout de suite)">
+                <button type="button" className="send" onClick={submit} aria-label={t("composer.queueAria")} title={t("composer.queueTitle")}>
                   <ArrowUp size={18} />
                 </button>
               )}
-              <button type="button" className="send stop" onClick={onStop} aria-label="Arrêter">
+              <button type="button" className="send stop" onClick={onStop} aria-label={t("composer.stop")}>
                 <Square size={15} fill="currentColor" />
               </button>
             </>
           ) : (
-            <button type="button" className="send" onClick={submit} disabled={!text.trim() && !files.length} aria-label="Envoyer">
+            <button type="button" className="send" onClick={submit} disabled={!text.trim() && !files.length} aria-label={t("composer.send")}>
               <ArrowUp size={18} />
             </button>
           )}
@@ -324,9 +331,9 @@ export const Composer = forwardRef<
       </div>
       {missing && (
         <div className="composer-hint warn">
-          Le modèle <code>{mode.model}</code> n&apos;est pas installé.{" "}
+          {t("composer.missingBefore")} <code>{mode.model}</code> {t("composer.missingAfter")}{" "}
           <button type="button" className="linklike" onClick={onOpenModels}>
-            Le télécharger
+            {t("composer.downloadIt")}
           </button>
         </div>
       )}

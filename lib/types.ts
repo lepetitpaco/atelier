@@ -46,6 +46,8 @@ export type ChatRequest = {
   links?: string[];
   /** Message issu de la file d'attente (« queued ») ou d'un envoi forcé fusionné (« merged »), pour le journal. */
   origin?: "queued" | "merged";
+  /** Langue de l'interface (#23) pour les statuts et erreurs affichés ; les consignes restent en français. */
+  lang?: "fr" | "en";
 };
 
 export type UiToolEvent = {

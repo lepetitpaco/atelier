@@ -31,6 +31,7 @@ import { cancelWarmup } from "./warmup";
 import { addLink, linkedContext, linksFor, listLinks, refreshStale } from "./linkstore";
 import { routeMessage, type Route } from "./router";
 import type { ChatRequest, RunStats, StreamEvent } from "./types";
+import { asLang, modeLabel, translate, translatePlural, type Key, type Lang } from "./i18n";
 
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
 const runs = (g.__atelierRuns ??= new Map());
@@ -68,11 +69,15 @@ function dateLine() {
 
 export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): AsyncGenerator<StreamEvent> {
   const content = (req.content ?? "").trim();
+  // Langue de l'interface (#23) : seulement pour les statuts et erreurs affichés ; les consignes
+  // envoyées au modèle restent en français.
+  const lang = asLang(req.lang);
+  const tr = (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
 
   // ── Conversation, mode, modèle ─────────────────────────────────────────
   let conv = req.conversationId ? getConversation(req.conversationId) : null;
   if (req.conversationId && !conv) {
-    yield { type: "error", message: "Conversation introuvable" };
+    yield { type: "error", message: tr("server.convNotFound") };
     return;
   }
   // Mode Auto (#8) : l'aiguilleur choisit le mode de ce message ; la conversation reste en « auto »
@@ -102,7 +107,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const rows = getMessages(convId);
     const target = rows.find((r) => r.id === req.regenerateFrom && r.role === "user");
     if (!target) {
-      yield { type: "error", message: "Message à régénérer introuvable" };
+      yield { type: "error", message: tr("server.regenNotFound") };
       return;
     }
     userText = target.content;
@@ -111,7 +116,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     if (next) deleteMessagesFrom(convId, next.id);
   } else {
     if (!content) {
-      yield { type: "error", message: "Message vide" };
+      yield { type: "error", message: tr("server.emptyMessage") };
       return;
     }
     if (req.editMessageId) deleteMessagesFrom(convId, req.editMessageId);
@@ -119,7 +124,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   }
   touchConversation(convId);
   yield { type: "start", conversationId: convId, userMessageId, model, mode: mode.id };
-  if (route) yield { type: "status", text: `Auto → ${mode.label} · ${route.reason}` };
+  if (route) yield { type: "status", text: tr("status.auto", { mode: modeLabel(mode, lang), reason: route.reason }) };
 
   // ── Chemins liés envoyés avec le message (nouvelle conversation) ───────
   for (const p of (req.links ?? []).slice(0, 20)) {
@@ -177,7 +182,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const usage = usageFor(convId, estimateTokens(baseSystem));
     log.contextPercent = usage.percent;
     if (usage.percent >= config.autoCompactPercent) {
-      yield { type: "status", text: "Compactage de la conversation…" };
+      yield { type: "status", text: tr("status.compacting") };
       try {
         const r = await compactConversation(convId, model);
         if (r) {
@@ -197,7 +202,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const useScout = !!route?.scout && !getMessages(convId).some((r) => r.role === "tool" && r.id < (userMessageId ?? 0));
     const firstModel = useScout ? getMode("rapide").model : model;
     const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, firstModel));
-    if (!inMemory) yield { type: "status", text: `Chargement de ${firstModel} en mémoire…` };
+    if (!inMemory) yield { type: "status", text: tr("status.loading", { model: firstModel }) };
     let firstToken = true;
 
     // Mode Web : la première recherche est faite d'office, la consigne du prompt ne suffit pas (#11).
@@ -235,7 +240,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const maxSteps = mode.maxToolSteps + (scout ? scout.steps : 0);
     if (scout) {
       stats.scout = scout.model;
-      yield { type: "status", text: `Éclaireur (${scout.model}) : repérage avant ${mode.label}…` };
+      yield { type: "status", text: tr("status.scout", { model: scout.model, mode: modeLabel(mode, lang) }) };
     }
 
     for (let step = 0; step <= maxSteps; step++) {
@@ -243,7 +248,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       if (scout && phase === "scout" && (scoutDone || step >= scout.steps)) {
         const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 0);
         if (reads.length) {
-          yield { type: "status", text: `Éclaireur : prise de notes sur ${reads.length} lecture${reads.length > 1 ? "s" : ""}…` };
+          yield { type: "status", text: translatePlural(lang, "status.scoutNotes", reads.length) };
           const t0 = Date.now();
           log.notes += await writeNotes(convId, stepModel, userText, reads).catch(() => 0);
           log.notesMs += Date.now() - t0;
@@ -251,7 +256,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         phase = "expert";
         stepModel = model;
         const ready = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, model));
-        yield { type: "status", text: `${mode.label} approfondit à partir des notes${ready ? "" : ` (chargement de ${model}…)`}` };
+        yield { type: "status", text: tr(ready ? "status.deepen" : "status.deepenLoading", { mode: modeLabel(mode, lang), model }) };
       }
       // Contexte qui se remplit pendant la réponse : les vieilles lectures deviennent des notes (#14)
       if (step > 0 && phase === "expert") {
@@ -260,7 +265,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         if (used > config.contextTokens * NOTES_AT) {
           const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 3);
           if (reads.length >= 3) {
-            yield { type: "status", text: `Prise de notes sur ${reads.length} lectures pour libérer le contexte…` };
+            yield { type: "status", text: tr("status.notes", { n: reads.length }) };
             const t0 = Date.now();
             log.notes += await writeNotes(convId, stepModel, userText, reads).catch(() => 0);
             log.notesMs += Date.now() - t0;
@@ -309,7 +314,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
           if (chunk.done && chunk.done_reason === "length") {
             // Contexte plein : la réponse est coupée, le dire (#17)
             log.truncated = true;
-            yield { type: "status", text: "⚠ Réponse coupée : le contexte est plein. Compacte la conversation ou demande la suite." };
+            yield { type: "status", text: tr("status.cutOff") };
           }
           if (chunk.done) {
             stats.promptTokens = chunk.prompt_eval_count ?? estimateMessages(messages);
@@ -398,7 +403,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   } catch (err) {
     log.status = "error";
     log.error = (err as Error).message || String(err);
-    yield { type: "error", message: humanError(err as Error, model) };
+    yield { type: "error", message: humanError(err as Error, model, lang) };
   } finally {
     clientSignal.removeEventListener("abort", onClientAbort);
     if (runs.get(convId) === controller) runs.delete(convId);
@@ -438,12 +443,12 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   }
 }
 
-export function humanError(err: Error, model: string): string {
+export function humanError(err: Error, model: string, lang: Lang = "fr"): string {
   const msg = err.message || String(err);
-  if (/not found/i.test(msg) && /model/i.test(msg)) return `Le modèle « ${model} » n'est pas installé. Ouvre « Modèles » pour le télécharger.`;
-  if (/does not support tools/i.test(msg)) return `« ${model} » ne sait pas appeler d'outils. Choisis un modèle avec la capacité « outils ».`;
-  if (/does not support thinking/i.test(msg)) return `« ${model} » n'a pas de mode réflexion : choisis un autre mode ou un autre modèle.`;
-  if (/ECONNREFUSED|fetch failed/i.test(msg)) return "Ollama ne répond pas (make logs).";
-  if (/out of memory|cuda|cudaMalloc/i.test(msg)) return `Mémoire GPU insuffisante pour « ${model} » : choisis un modèle plus petit ou baisse CONTEXT_TOKENS.`;
+  if (/not found/i.test(msg) && /model/i.test(msg)) return translate(lang, "error.modelMissing", { model });
+  if (/does not support tools/i.test(msg)) return translate(lang, "error.noTools", { model });
+  if (/does not support thinking/i.test(msg)) return translate(lang, "error.noThinking", { model });
+  if (/ECONNREFUSED|fetch failed/i.test(msg)) return translate(lang, "error.ollamaDown");
+  if (/out of memory|cuda|cudaMalloc/i.test(msg)) return translate(lang, "error.vram", { model });
   return msg;
 }

@@ -1,11 +1,26 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { langFromNavigator, translate, type Key, type Lang } from "@/lib/i18n";
+import { langFromNavigator, LOCALE, translate, translatePlural, type Key, type Lang, type PluralKey } from "@/lib/i18n";
 
-type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (key: Key, vars?: Record<string, string | number>) => string };
+type Vars = Record<string, string | number>;
+type Ctx = {
+  lang: Lang;
+  /** Locale des dates et nombres (fr-FR / en-US). */
+  locale: string;
+  setLang: (l: Lang) => void;
+  t: (key: Key, vars?: Vars) => string;
+  /** Singulier ou pluriel selon n (clés `.one` / `.other`), n disponible en {n}. */
+  tp: (base: PluralKey, n: number, vars?: Vars) => string;
+};
 
-const LangContext = createContext<Ctx>({ lang: "fr", setLang: () => {}, t: (k, v) => translate("fr", k, v) });
+const LangContext = createContext<Ctx>({
+  lang: "fr",
+  locale: LOCALE.fr,
+  setLang: () => {},
+  t: (k, v) => translate("fr", k, v),
+  tp: (b, n, v) => translatePlural("fr", b, n, v),
+});
 
 /** Langue de l'interface (#23) : en base (/api/settings), sinon celle du navigateur. */
 export function LangProvider({ children }: { children: ReactNode }) {
@@ -24,8 +39,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
     setLangState(l);
     fetch("/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: l }) }).catch(() => {});
   }, []);
-  const t = useCallback((key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
-  return <LangContext.Provider value={{ lang, setLang, t }}>{children}</LangContext.Provider>;
+  const t = useCallback((key: Key, vars?: Vars) => translate(lang, key, vars), [lang]);
+  const tp = useCallback((base: PluralKey, n: number, vars?: Vars) => translatePlural(lang, base, n, vars), [lang]);
+  return <LangContext.Provider value={{ lang, locale: LOCALE[lang], setLang, t, tp }}>{children}</LangContext.Provider>;
 }
 
 export const useT = () => useContext(LangContext);

@@ -9,11 +9,11 @@ import { cleanTitle, parseFacts } from "./background";
 import { parseToolArgs } from "./tools";
 import { decodeDdgHref, isDdgChallenge, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
 import { withTaskPrefix } from "./embeddings";
-import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
+import { fitsInVram, kvCacheGb, AUTO_MODE, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { DICT, langFromNavigator, translate } from "./i18n";
+import { asLang, DICT, isTransientStatus, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
 import { cardsFor, chooseProfile, fitFor, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
@@ -184,6 +184,10 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
   assert.equal(formatBytes(2900), "3 Ko");
   assert.equal(formatBytes(6.6e9), "6.6 Go");
+  assert.equal(dateBucket("2026-12-05T08:00:00", now, "en"), "Yesterday");
+  assert.equal(dateBucket("2026-12-02T08:00:00", now, "en"), "Last 7 days");
+  assert.equal(formatBytes(2900, "en"), "3 KB");
+  assert.equal(formatBytes(6.6e9, "en"), "6.6 GB");
 });
 
 test("export : markdown et nom de fichier", () => {
@@ -453,4 +457,46 @@ test("fitFor : étiquette tient / déborde / lent / trop gros", () => {
     const p = chooseProfile(hw);
     for (const id of p.pack.filter((m) => m !== "embeddinggemma")) assert.notEqual(fitFor(hw, id), "too-big", `${id} sur ${hw.gpu}`);
   }
+});
+
+test("i18n : chaque mode et chaque modèle du catalogue a sa traduction anglaise", () => {
+  for (const m of [AUTO_MODE, ...DEFAULT_MODES]) {
+    assert.ok(m.labelEn.trim() && m.hintEn.trim(), `mode ${m.id} sans anglais`);
+    assert.equal(modeLabel(m, "en"), m.labelEn);
+    assert.equal(modeLabel(m, "fr"), m.label);
+    assert.equal(modeHint(m, "en"), m.hintEn);
+  }
+  for (const c of CATALOG) {
+    assert.ok(c.blurbEn.trim(), `modèle ${c.id} sans anglais`);
+    assert.notEqual(c.blurbEn, c.blurb, `modèle ${c.id} : texte anglais identique au français`);
+    assert.equal(modelBlurb(c, "en"), c.blurbEn);
+    assert.equal(modelBlurb(c, "fr"), c.blurb);
+  }
+  // Ancien objet sans champ anglais (ex. réponse d'un serveur pas à jour) : repli sur le français
+  assert.equal(modeLabel({ label: "Rapide" }, "en"), "Rapide");
+});
+
+test("i18n : statuts passagers reconnus dans les deux langues, langue de la requête", () => {
+  for (const lang of ["fr", "en"] as const) {
+    assert.ok(isTransientStatus(translate(lang, "status.compacting")));
+    assert.ok(isTransientStatus(translate(lang, "status.loading", { model: "qwen3.5:9b" })));
+    assert.ok(isTransientStatus(translate(lang, "status.auto", { mode: "Code", reason: "x" })));
+    assert.ok(!isTransientStatus(translate(lang, "status.cutOff")));
+  }
+  assert.ok(!isTransientStatus(null));
+  assert.equal(asLang("en"), "en");
+  assert.equal(asLang("de"), "fr");
+  assert.equal(asLang(undefined), "fr");
+});
+
+test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {
+  for (const k of Object.keys(DICT.fr)) {
+    if (k.endsWith(".one")) assert.ok(k.replace(/\.one$/, ".other") in DICT.fr, `${k} sans .other`);
+  }
+  assert.equal(translatePlural("fr", "common.files", 0), "0 fichier");
+  assert.equal(translatePlural("fr", "common.files", 1), "1 fichier");
+  assert.equal(translatePlural("fr", "common.files", 3), "3 fichiers");
+  assert.equal(translatePlural("en", "common.files", 0), "0 files");
+  assert.equal(translatePlural("en", "common.files", 1), "1 file");
+  assert.equal(translatePlural("en", "thread.memories", 2), "2 memories");
 });

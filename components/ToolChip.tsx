@@ -3,24 +3,28 @@
 import { useState } from "react";
 import { Brain, ChevronRight, FileSearch, FileText, FolderTree, Globe, History, Link2, Loader2, Search, TriangleAlert } from "lucide-react";
 import type { UiToolEvent } from "@/lib/types";
+import type { Key } from "@/lib/i18n";
+import { useT } from "./I18n";
 
-const META: Record<string, { label: string; icon: typeof Globe }> = {
-  web_search: { label: "Recherche web", icon: Search },
-  fetch_url: { label: "Lecture", icon: Link2 },
-  search_history: { label: "Historique", icon: History },
-  remember: { label: "Mémorisé", icon: Brain },
-  recall: { label: "Mémoire", icon: Brain },
-  list_files: { label: "Dossier", icon: FolderTree },
-  read_file: { label: "Fichier", icon: FileText },
-  search_files: { label: "Recherche fichiers", icon: FileSearch },
+const META: Record<string, { label: Key; icon: typeof Globe }> = {
+  web_search: { label: "tool.web_search", icon: Search },
+  fetch_url: { label: "tool.fetch_url", icon: Link2 },
+  search_history: { label: "tool.search_history", icon: History },
+  remember: { label: "tool.remember", icon: Brain },
+  recall: { label: "tool.recall", icon: Brain },
+  list_files: { label: "tool.list_files", icon: FolderTree },
+  read_file: { label: "tool.read_file", icon: FileText },
+  search_files: { label: "tool.search_files", icon: FileSearch },
 };
 
 type SearchData = { results?: Array<{ title: string; url: string; snippet: string }> };
 type HistoryData = { hits?: Array<{ conversation_id: string; conversation_title: string; content: string }> };
 
 export function ToolChip({ tool, onOpenConversation }: { tool: UiToolEvent; onOpenConversation?: (id: string) => void }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
-  const meta = META[tool.name] ?? { label: tool.name, icon: Globe };
+  const known = META[tool.name];
+  const meta = { label: known ? t(known.label) : tool.name, icon: known?.icon ?? Globe };
   const Icon = tool.pending ? Loader2 : tool.error ? TriangleAlert : meta.icon;
   const arg = (tool.args.query ?? tool.args.url ?? tool.args.fact ?? "") as string;
   const results = (tool.data as SearchData | undefined)?.results;

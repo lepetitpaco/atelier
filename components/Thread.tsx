@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "./I18n";
+import { modeHint, modeLabel } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, ChevronRight, Copy, FileText, Layers, Pencil, RotateCcw } from "lucide-react";
 import type { Mode } from "@/lib/catalog";
@@ -18,13 +19,14 @@ function splitUser(content: string): { text: string; files: string[] } {
 }
 
 function Thinking({ text, live }: { text: string; live?: boolean }) {
+  const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className={`thinking ${live ? "live" : ""}`}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <ChevronRight size={13} className={`caret ${open ? "open" : ""}`} />
-        {live ? <span className="shimmer">Réflexion en cours…</span> : "Réflexion"}
-        <span className="muted"> · {Math.max(1, Math.round(text.length / 4)).toLocaleString("fr-FR")} jetons</span>
+        {live ? <span className="shimmer">{t("thread.thinkingLive")}</span> : t("thread.thinking")}
+        <span className="muted"> · {t("thread.tokens", { n: Math.max(1, Math.round(text.length / 4)).toLocaleString(locale) })}</span>
       </button>
       {open && <div className="thinking-body">{text}</div>}
     </div>
@@ -32,12 +34,13 @@ function Thinking({ text, live }: { text: string; live?: boolean }) {
 }
 
 function CopyBtn({ text }: { text: string }) {
+  const { t } = useT();
   const [ok, setOk] = useState(false);
   return (
     <button
       type="button"
       className="icon-btn"
-      title="Copier"
+      title={t("common.copy")}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -98,7 +101,7 @@ export function Thread({
   needsSetup?: boolean;
   onSetup?: () => void;
 }) {
-  const { t } = useT();
+  const { t, tp, lang } = useT();
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -111,8 +114,8 @@ export function Thread({
 
   useEffect(() => {
     if (!highlightId) return;
-    const t = setTimeout(() => document.getElementById(`m${highlightId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => document.getElementById(`m${highlightId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+    return () => clearTimeout(timer);
   }, [highlightId, turns]);
 
   const onScroll = () => {
@@ -123,17 +126,23 @@ export function Thread({
     setShowDown(dist > 400);
   };
 
-  const lastAssistant = [...turns].reverse().find((t) => t.kind === "assistant");
+  const lastAssistant = [...turns].reverse().find((x) => x.kind === "assistant");
+  const autoLabel = (id: string | undefined) => {
+    const m = modes.find((x) => x.id === id);
+    return m ? modeLabel(m, lang) : id;
+  };
+  const byLabel = (by: string) =>
+    by === "règles" ? t("thread.by.rules") : by === "modèle" ? t("thread.by.model") : by === "suite" ? t("thread.by.followup") : by === "défaut" ? t("thread.by.default") : by;
 
   if (!turns.length && !live) {
     return (
       <div className="empty">
         <div className="empty-inner">
-          <div className="empty-kicker">/// {projectName ? `projet · ${projectName}` : "100 % local · rtx 4070 super"}</div>
+          <div className="empty-kicker">/// {projectName ? t("thread.kickerProject", { name: projectName }) : t("thread.kicker")}</div>
           <h1 className="empty-title">
             Atelier<span className="cursor">_</span>
           </h1>
-          <p className="empty-sub">Code, recherche web, mémoire et historique. Rien ne sort de ta machine.</p>
+          <p className="empty-sub">{t("thread.sub")}</p>
           {needsSetup && (
             <div className="first-run">
               <b>{t("firstRun.title")}</b>
@@ -149,19 +158,14 @@ export function Thread({
               return (
                 <button key={m.id} type="button" className={`mode-card ${m.id === modeId ? "active" : ""}`} onClick={() => onMode(m.id)}>
                   <Icon size={18} />
-                  <b>{m.label}</b>
-                  <small>{m.hint}</small>
+                  <b>{modeLabel(m, lang)}</b>
+                  <small>{modeHint(m, lang)}</small>
                 </button>
               );
             })}
           </div>
           <div className="suggestions">
-            {[
-              "Relis ce code et propose une version plus propre :",
-              "Quelles sont les nouveautés de Next.js cette année ?",
-              "Qu'est-ce qu'on s'était dit la dernière fois sur mon homelab ?",
-              "Écris un script PowerShell qui range mon dossier Téléchargements par type",
-            ].map((s) => (
+            {[t("thread.suggest1"), t("thread.suggest2"), t("thread.suggest3"), t("thread.suggest4")].map((s) => (
               <button key={s} type="button" onClick={() => onSuggestion(s)}>
                 {s}
               </button>
@@ -176,35 +180,35 @@ export function Thread({
     <div className="thread-wrap">
     <div className="thread" ref={box} onScroll={onScroll}>
       <div className="thread-inner">
-        {turns.map((t) => {
-          if (t.kind === "compacted") {
+        {turns.map((turn) => {
+          if (turn.kind === "compacted") {
             return (
-              <div key={t.key} className="compacted-marker">
-                <Layers size={13} /> {t.count} message{t.count > 1 ? "s" : ""} au-dessus résumé{t.count > 1 ? "s" : ""} (compactage) : le modèle ne voit plus que le résumé
+              <div key={turn.key} className="compacted-marker">
+                <Layers size={13} /> {tp("thread.compacted", turn.count)}
               </div>
             );
           }
-          if (t.kind === "user") {
-            const { text, files } = splitUser(t.content);
+          if (turn.kind === "user") {
+            const { text, files } = splitUser(turn.content);
             return (
-              <div key={`u${t.id}`} id={`m${t.id}`} className={`msg msg-user ${highlightId === t.id ? "hl" : ""}`}>
-                {editing?.id === t.id ? (
+              <div key={`u${turn.id}`} id={`m${turn.id}`} className={`msg msg-user ${highlightId === turn.id ? "hl" : ""}`}>
+                {editing?.id === turn.id ? (
                   <div className="edit-box">
-                    <textarea value={editing.text} onChange={(e) => setEditing({ id: t.id, text: e.target.value })} rows={Math.min(14, editing.text.split("\n").length + 1)} autoFocus />
+                    <textarea value={editing.text} onChange={(e) => setEditing({ id: turn.id, text: e.target.value })} rows={Math.min(14, editing.text.split("\n").length + 1)} autoFocus />
                     <div className="edit-actions">
                       <button type="button" className="btn" onClick={() => setEditing(null)}>
-                        Annuler
+                        {t("common.cancel")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-primary"
                         disabled={!editing.text.trim() || streaming}
                         onClick={() => {
-                          onEdit(t.id, editing.text);
+                          onEdit(turn.id, editing.text);
                           setEditing(null);
                         }}
                       >
-                        Renvoyer
+                        {t("thread.resend")}
                       </button>
                     </div>
                   </div>
@@ -223,9 +227,9 @@ export function Thread({
                       )}
                     </div>
                     <div className="msg-actions">
-                      <CopyBtn text={t.content} />
+                      <CopyBtn text={turn.content} />
                       {!streaming && (
-                        <button type="button" className="icon-btn" title="Modifier et renvoyer" onClick={() => setEditing({ id: t.id, text: t.content })}>
+                        <button type="button" className="icon-btn" title={t("thread.editResend")} onClick={() => setEditing({ id: turn.id, text: turn.content })}>
                           <Pencil size={14} />
                         </button>
                       )}
@@ -235,36 +239,40 @@ export function Thread({
               </div>
             );
           }
-          const answer = t.parts.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n\n");
+          const answer = turn.parts.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("\n\n");
           return (
-            <div key={t.key} id={`m${t.lastId}`} className={`msg msg-assistant ${highlightId === t.lastId ? "hl" : ""}`}>
-              <AssistantParts parts={t.parts} onOpenConversation={onOpenConversation} />
-              {t.status === "interrupted" && <div className="chip chip-warn">réponse interrompue</div>}
+            <div key={turn.key} id={`m${turn.lastId}`} className={`msg msg-assistant ${highlightId === turn.lastId ? "hl" : ""}`}>
+              <AssistantParts parts={turn.parts} onOpenConversation={onOpenConversation} />
+              {turn.status === "interrupted" && <div className="chip chip-warn">{t("thread.interrupted")}</div>}
               <div className="msg-actions">
                 {answer && <CopyBtn text={answer} />}
-                {t === lastAssistant && t.userId && !streaming && (
-                  <button type="button" className="icon-btn" title="Régénérer" onClick={() => onRegenerate(t.userId!)}>
+                {turn === lastAssistant && turn.userId && !streaming && (
+                  <button type="button" className="icon-btn" title={t("thread.regenerate")} onClick={() => onRegenerate(turn.userId!)}>
                     <RotateCcw size={14} />
                   </button>
                 )}
-                {t.stats && (
+                {turn.stats && (
                   <span className="stats">
-                    {t.stats.auto ? (
-                      <span className="auto-chip" title={`Choisi par le mode Auto (${t.stats.auto.by}) : ${t.stats.auto.reason}`}>
-                        Auto → {modes.find((m) => m.id === t.stats!.mode)?.label ?? t.stats.mode}
+                    {turn.stats.auto ? (
+                      <span className="auto-chip" title={t("thread.autoTitle", { by: byLabel(turn.stats.auto.by), reason: turn.stats.auto.reason })}>
+                        Auto → {autoLabel(turn.stats.mode)}
                       </span>
                     ) : null}
-                    {t.stats.scout ? <span title="Un petit modèle a exploré et pris des notes avant le modèle du mode">éclaireur {t.stats.scout}</span> : null}
-                    <span>{t.model}</span>
-                    {t.stats.tokensPerSecond ? <span>{t.stats.tokensPerSecond} tok/s</span> : null}
-                    {t.stats.firstTokenMs ? <span>1er jeton {(t.stats.firstTokenMs / 1000).toFixed(1)} s</span> : null}
-                    {t.stats.durationMs ? <span>{(t.stats.durationMs / 1000).toFixed(1)} s</span> : null}
-                    {typeof t.stats.gpuPercent === "number" ? (
-                      <span className={t.stats.gpuPercent < 100 ? "warn" : "ok"}>{t.stats.gpuPercent} % GPU</span>
+                    {turn.stats.scout ? <span title={t("thread.scoutTitle")}>{t("thread.scout", { model: turn.stats.scout })}</span> : null}
+                    <span>{turn.model}</span>
+                    {turn.stats.tokensPerSecond ? <span>{turn.stats.tokensPerSecond} tok/s</span> : null}
+                    {turn.stats.firstTokenMs ? <span>{t("thread.firstToken", { s: (turn.stats.firstTokenMs / 1000).toFixed(1) })}</span> : null}
+                    {turn.stats.durationMs ? <span>{(turn.stats.durationMs / 1000).toFixed(1)} s</span> : null}
+                    {typeof turn.stats.gpuPercent === "number" ? (
+                      <span className={turn.stats.gpuPercent < 100 ? "warn" : "ok"}>{t("thread.gpu", { n: turn.stats.gpuPercent })}</span>
                     ) : null}
-                    {t.stats.memoriesUsed ? <span>{t.stats.memoriesUsed} souvenir{t.stats.memoriesUsed > 1 ? "s" : ""}</span> : null}
-                    {t.stats.auto?.suggest ? <span className="warn" title={t.stats.auto.suggest}>Recherche approfondie conseillée</span> : null}
-                    {t.stats.knowledge?.length ? <span title={t.stats.knowledge.join(", ")}>{t.stats.knowledge.length} fichier{t.stats.knowledge.length > 1 ? "s" : ""}</span> : null}
+                    {turn.stats.memoriesUsed ? <span>{tp("thread.memories", turn.stats.memoriesUsed)}</span> : null}
+                    {turn.stats.auto?.suggest ? (
+                      <span className="warn" title={turn.stats.auto.suggest}>
+                        {t("thread.deepAdvised")}
+                      </span>
+                    ) : null}
+                    {turn.stats.knowledge?.length ? <span title={turn.stats.knowledge.join(", ")}>{tp("common.files", turn.stats.knowledge.length)}</span> : null}
                   </span>
                 )}
               </div>
@@ -295,7 +303,7 @@ export function Thread({
             stick.current = true;
             end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
           }}
-          aria-label="Aller en bas"
+          aria-label={t("thread.scrollDown")}
         >
           <ArrowDown size={16} />
         </button>

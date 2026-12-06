@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, FolderKanban, MessagesSquare, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, X } from "lucide-react";
 import { api, dateBucket, type Conversation, type HistoryHit, type Project } from "@/lib/client";
+import { useT } from "./I18n";
 
 export function Sidebar({
   conversations,
@@ -31,6 +32,7 @@ export function Sidebar({
   onNewProject: () => void;
   onProjectSettings: () => void;
 }) {
+  const { t, lang, locale } = useT();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<HistoryHit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -69,20 +71,20 @@ export function Sidebar({
   const visible = useMemo(() => (projectId ? conversations.filter((c) => c.project_id === projectId) : conversations), [conversations, projectId]);
 
   const titleMatches = useMemo(() => {
-    const t = query.trim().toLowerCase();
-    return t.length < 2 ? [] : conversations.filter((c) => c.title.toLowerCase().includes(t)).slice(0, 6);
+    const term = query.trim().toLowerCase();
+    return term.length < 2 ? [] : conversations.filter((c) => c.title.toLowerCase().includes(term)).slice(0, 6);
   }, [query, conversations]);
 
   const groups = useMemo(() => {
     const out: Array<{ label: string; items: Conversation[] }> = [];
     for (const c of visible) {
-      const label = c.pinned ? "Épinglées" : dateBucket(c.updated_at);
+      const label = c.pinned ? t("sidebar.pinned") : dateBucket(c.updated_at, new Date(), lang);
       let g = out.find((x) => x.label === label);
       if (!g) out.push((g = { label, items: [] }));
       g.items.push(c);
     }
     return out;
-  }, [visible]);
+  }, [visible, t, lang]);
 
   const rename = async () => {
     if (!renaming) return;
@@ -114,7 +116,7 @@ export function Sidebar({
             atelier<span className="cursor">_</span>
           </span>
         </div>
-        <button type="button" className="icon-btn mobile-only" onClick={onClose} aria-label="Fermer">
+        <button type="button" className="icon-btn mobile-only" onClick={onClose} aria-label={t("common.close")}>
           <X size={18} />
         </button>
       </div>
@@ -122,20 +124,20 @@ export function Sidebar({
       <div className="project-picker" ref={pickerRef}>
         <button type="button" className="project-btn" onClick={() => setPicker((p) => !p)} aria-expanded={picker}>
           {project ? <span className={`dot-color c-${project.color}`} /> : <MessagesSquare size={15} />}
-          <span className="project-btn-name">{project ? project.name : "Toutes les conversations"}</span>
+          <span className="project-btn-name">{project ? project.name : t("sidebar.allConversations")}</span>
           <ChevronDown size={14} />
         </button>
         {project && (
-          <button type="button" className="icon-btn" title="Réglages du projet (instructions, fichiers)" onClick={onProjectSettings}>
+          <button type="button" className="icon-btn" title={t("sidebar.projectSettings")} onClick={onProjectSettings}>
             <Settings2 size={15} />
           </button>
         )}
         {picker && (
           <div className="project-menu">
             <button type="button" className={!projectId ? "active" : ""} onClick={() => (onProject(null), setPicker(false))}>
-              <MessagesSquare size={14} /> Toutes les conversations
+              <MessagesSquare size={14} /> {t("sidebar.allConversations")}
             </button>
-            {projects.length > 0 && <div className="menu-sep">/// projets</div>}
+            {projects.length > 0 && <div className="menu-sep">/// {t("sidebar.projects")}</div>}
             {projects.map((p) => (
               <button key={p.id} type="button" className={p.id === projectId ? "active" : ""} onClick={() => (onProject(p.id), setPicker(false))}>
                 <span className={`dot-color c-${p.color}`} />
@@ -144,14 +146,14 @@ export function Sidebar({
               </button>
             ))}
             <button type="button" className="menu-new" onClick={() => (onNewProject(), setPicker(false))}>
-              <FolderKanban size={14} /> Nouveau projet
+              <FolderKanban size={14} /> {t("common.newProject")}
             </button>
           </div>
         )}
       </div>
 
       <button type="button" className="btn btn-primary new-btn" onClick={onNew}>
-        <Plus size={16} /> Nouvelle conversation
+        <Plus size={16} /> {t("common.newConversation")}
       </button>
 
       <label className="search">
@@ -160,11 +162,11 @@ export function Sidebar({
           id="history-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher partout…"
+          placeholder={t("sidebar.search")}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
         {query ? (
-          <button type="button" className="icon-btn" onClick={() => setQuery("")} aria-label="Effacer">
+          <button type="button" className="icon-btn" onClick={() => setQuery("")} aria-label={t("sidebar.clear")}>
             <X size={14} />
           </button>
         ) : (
@@ -175,14 +177,16 @@ export function Sidebar({
       <nav className="conv-list">
         {hits !== null ? (
           <>
-            {titleMatches.length > 0 && <div className="group-label">/// titres</div>}
+            {titleMatches.length > 0 && <div className="group-label">/// {t("sidebar.titles")}</div>}
             {titleMatches.map((c) => (
               <button key={c.id} type="button" className={`conv-row ${c.id === activeId ? "active" : ""}`} onClick={() => onOpen(c.id)}>
                 <span className="conv-title">{c.title}</span>
               </button>
             ))}
-            <div className="group-label">/// passages {searching ? "…" : `· ${hits.length}`}</div>
-            {!searching && hits.length === 0 && <p className="muted small pad">Rien trouvé.</p>}
+            <div className="group-label">
+              /// {t("sidebar.passages")} {searching ? "…" : `· ${hits.length}`}
+            </div>
+            {!searching && hits.length === 0 && <p className="muted small pad">{t("common.nothingFound")}</p>}
             {hits.map((h) => (
               <button key={h.message_id} type="button" className="hit" onClick={() => onOpen(h.conversation_id, h.message_id)}>
                 <span className="hit-title">
@@ -190,9 +194,9 @@ export function Sidebar({
                   {h.conversation_title}
                 </span>
                 <span className="hit-snippet">
-                  <b>{h.role === "user" ? "toi" : "ia"} ›</b> {h.content}
+                  <b>{h.role === "user" ? t("sidebar.you") : t("sidebar.ai")} ›</b> {h.content}
                 </span>
-                <span className="hit-date">{new Date(h.created_at).toLocaleDateString("fr-FR")}</span>
+                <span className="hit-date">{new Date(h.created_at).toLocaleDateString(locale)}</span>
               </button>
             ))}
           </>
@@ -220,16 +224,16 @@ export function Sidebar({
                     <button type="button" className="conv-open" onClick={() => onOpen(c.id)} title={c.title}>
                       {!projectId && c.project_id && <span className={`dot-color c-${colorOf(c.project_id) ?? "amber"}`} />}
                       <span className="conv-title">{c.title}</span>
-                      {c.running && <span className="pulse-dot" title="Réponse en cours" aria-label="Réponse en cours" />}
+                      {c.running && <span className="pulse-dot" title={t("sidebar.running")} aria-label={t("sidebar.running")} />}
                     </button>
                     <span className="conv-actions">
-                      <button type="button" className="icon-btn" title="Renommer" onClick={() => setRenaming({ id: c.id, title: c.title })}>
+                      <button type="button" className="icon-btn" title={t("sidebar.rename")} onClick={() => setRenaming({ id: c.id, title: c.title })}>
                         <Pencil size={13} />
                       </button>
                       <button
                         type="button"
                         className="icon-btn"
-                        title={c.pinned ? "Désépingler" : "Épingler"}
+                        title={c.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
                         onClick={async () => {
                           await api.patchConversation(c.id, { pinned: !c.pinned });
                           onChanged();
@@ -240,7 +244,7 @@ export function Sidebar({
                       <button
                         type="button"
                         className={`icon-btn ${armed === c.id ? "danger" : ""}`}
-                        title={armed === c.id ? "Cliquer encore pour supprimer" : "Supprimer"}
+                        title={armed === c.id ? t("common.clickAgainToDelete") : t("common.delete")}
                         onClick={() => remove(c.id)}
                       >
                         <Trash2 size={13} />
@@ -253,7 +257,7 @@ export function Sidebar({
           ))
         )}
         {hits === null && visible.length === 0 && (
-          <p className="muted small pad">{project ? "Aucune conversation dans ce projet." : "Aucune conversation pour l'instant."}</p>
+          <p className="muted small pad">{project ? t("sidebar.emptyProject") : t("sidebar.empty")}</p>
         )}
       </nav>
     </aside>

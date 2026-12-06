@@ -24,6 +24,8 @@ import { MemoryPanel } from "./MemoryPanel";
 import { ModelsPanel } from "./ModelsPanel";
 import { ProjectPanel } from "./ProjectPanel";
 import { ContextGauge } from "./ContextGauge";
+import { useT } from "./I18n";
+import { isTransientStatus } from "@/lib/i18n";
 
 type PanelId = "memory" | "models" | "project" | null;
 
@@ -69,6 +71,7 @@ function applyEvent(parts: Part[], e: StreamEvent): Part[] {
 }
 
 export function Atelier() {
+  const { t, tp, lang } = useT();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -283,7 +286,7 @@ export function Atelier() {
       let convId = activeRef.current;
       try {
         await streamChat(
-          { ...req, conversationId: convId ?? undefined, projectId: convId ? undefined : projectId, mode: mode.id, web: mode.web === "force" ? true : web },
+          { ...req, conversationId: convId ?? undefined, projectId: convId ? undefined : projectId, mode: mode.id, web: mode.web === "force" ? true : web, lang },
           (e) => {
             if (e.type === "start") {
               if (e.userMessageId) lastUserRef.current = { id: e.userMessageId, content: req.content };
@@ -296,13 +299,13 @@ export function Atelier() {
               }
             } else if (e.type === "status") setStatus(e.text);
             else if (e.type === "compacted") {
-              setStatus(`${e.count} anciens messages résumés`);
+              setStatus(tp("app.compacted", e.count));
               setTimeout(() => setStatus(null), 4000);
             } else if (e.type === "error") setError(e.message);
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
+              setStatus((s) => (isTransientStatus(s) ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -325,7 +328,7 @@ export function Atelier() {
         setTimeout(refreshModels, 1000);
       }
     },
-    [mode, web, projectId, refreshList, refreshProjects, refreshModels, loadConversation],
+    [mode, web, projectId, refreshList, refreshProjects, refreshModels, loadConversation, tp, lang],
   );
 
   const stop = useCallback(() => {
@@ -361,7 +364,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step" && e.type !== "compacted") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
+              setStatus((s) => (isTransientStatus(s) ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -447,14 +450,14 @@ export function Atelier() {
   const compact = useCallback(async (): Promise<string | null> => {
     if (!activeRef.current) return null;
     try {
-      const r = await api.compact(activeRef.current);
+      const r = await api.compact(activeRef.current, lang);
       await loadConversation(activeRef.current);
       setContext(r.context);
-      return r.compacted ? `${r.compacted} messages résumés.` : (r.message ?? null);
+      return r.compacted ? tp("app.compactDone", r.compacted) : (r.message ?? null);
     } catch (e) {
       return (e as Error).message;
     }
-  }, [loadConversation]);
+  }, [loadConversation, tp, lang]);
 
   const selectProject = (id: string | null) => {
     setProjectId(id);
@@ -491,15 +494,15 @@ export function Atelier() {
 
       <main className="main">
         <header className="topbar">
-          <button type="button" className="icon-btn mobile-only" onClick={() => setSidebarOpen(true)} aria-label="Conversations">
+          <button type="button" className="icon-btn mobile-only" onClick={() => setSidebarOpen(true)} aria-label={t("app.conversations")}>
             <Menu size={18} />
           </button>
           <div className="topbar-title">
             {project && <span className={`project-tag c-${project.color}`}>{project.name}</span>}
-            <span className="title-text">{active?.title ?? "Nouvelle conversation"}</span>
+            <span className="title-text">{active?.title ?? t("common.newConversation")}</span>
           </div>
           {active && projects.length > 0 && (
-            <label className="move-project" title="Déplacer vers un projet">
+            <label className="move-project" title={t("app.moveToProject")}>
               <FolderInput size={14} />
               <select
                 value={active.project_id ?? ""}
@@ -509,7 +512,7 @@ export function Atelier() {
                   refreshProjects();
                 }}
               >
-                <option value="">Hors projet</option>
+                <option value="">{t("app.noProject")}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -519,50 +522,60 @@ export function Atelier() {
             </label>
           )}
           {active && (
-            <a className="icon-btn hide-sm" href={`/api/conversations/${active.id}/export`} title="Exporter en Markdown">
+            <a className="icon-btn hide-sm" href={`/api/conversations/${active.id}/export`} title={t("app.export")}>
               <Download size={15} />
             </a>
           )}
           <ContextGauge context={context} conversationId={activeId} disabled={streaming || !activeId} onCompact={compact} />
-          <button type="button" className={`gpu-chip ${!health ? "" : !health.ollama || !gpu ? "bad" : onCpu.length ? "warn" : "good"}`} onClick={() => setPanel(panel === "models" ? null : "models")} title="GPU et modèles">
+          <button type="button" className={`gpu-chip ${!health ? "" : !health.ollama || !gpu ? "bad" : onCpu.length ? "warn" : "good"}`} onClick={() => setPanel(panel === "models" ? null : "models")} title={t("app.gpuTitle")}>
             <Cpu size={14} />
             {gpu ? (
               <>
                 <span className="gpu-chip-name">{gpu.name.replace(/NVIDIA GeForce /i, "")}</span>
-                <span className="gpu-chip-vram">
-                  {(gpu.vramUsedMb / 1024).toFixed(1)}/{(gpu.vramTotalMb / 1024).toFixed(0)} Go
-                </span>
+                <span className="gpu-chip-vram">{t("app.vram", { used: (gpu.vramUsedMb / 1024).toFixed(1), total: (gpu.vramTotalMb / 1024).toFixed(0) })}</span>
               </>
             ) : (
-              <span>{health?.ollama === false ? "Ollama hors ligne" : "pas de GPU"}</span>
+              <span>{health?.ollama === false ? t("app.ollamaOffline") : t("app.noGpu")}</span>
             )}
           </button>
           <button type="button" className={`btn btn-ghost ${panel === "memory" ? "active" : ""}`} onClick={() => setPanel(panel === "memory" ? null : "memory")}>
-            <Brain size={15} /> <span className="hide-sm">Mémoire</span>
+            <Brain size={15} /> <span className="hide-sm">{t("common.memory")}</span>
           </button>
         </header>
         <div className="hazard" />
 
-        {health && !health.ollama && <div className="banner banner-error"><span>Ollama ne répond pas. Regarde les logs : <code>make logs</code></span></div>}
-        {health?.ollama && !gpu && <div className="banner banner-error"><span>Aucun GPU visible : les réponses seront très lentes. Vérifie <code>make gpu</code>.</span></div>}
+        {health && !health.ollama && (
+          <div className="banner banner-error">
+            <span>
+              {t("app.banner.ollamaDown")} <code>make logs</code>
+            </span>
+          </div>
+        )}
+        {health?.ollama && !gpu && (
+          <div className="banner banner-error">
+            <span>
+              {t("app.banner.noGpu")} <code>make gpu</code>.
+            </span>
+          </div>
+        )}
         {onCpu.length > 0 && (
           <div className="banner banner-warn">
-            <span>{onCpu.map((l) => l.name).join(", ")} tourne sur le CPU : VRAM pleine ? Ouvre « Modèles » pour choisir plus petit.</span>
+            <span>{t("app.banner.onCpu", { models: onCpu.map((l) => l.name).join(", ") })}</span>
           </div>
         )}
         {warm?.state === "loading" && !streaming && (
           <div className="banner banner-info">
             <span className="pulse-dot" />
             <span>
-              Chargement de <code>{warm.model}</code> sur le GPU…
+              {t("app.banner.loadingBefore")} <code>{warm.model}</code> {t("app.banner.loadingAfter")}
             </span>
           </div>
         )}
         {health?.ollama && installed.length === 0 && (
           <div className="banner banner-info">
-            Aucun modèle installé.{" "}
+            {t("app.banner.noModels")}{" "}
             <button type="button" className="linklike" onClick={() => setPanel("models")}>
-              Installer le pack recommandé
+              {t("app.banner.installPack")}
             </button>
           </div>
         )}
@@ -588,7 +601,7 @@ export function Atelier() {
           <div className="banner banner-error floating" role="alert">
             <span>{error}</span>
             <button type="button" className="linklike" onClick={() => setError(null)}>
-              fermer
+              {t("app.dismiss")}
             </button>
           </div>
         )}

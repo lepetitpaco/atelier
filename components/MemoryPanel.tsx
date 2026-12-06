@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Brain, Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { api, type Memory } from "@/lib/client";
+import type { Key } from "@/lib/i18n";
+import { useT } from "./I18n";
 
-const SOURCE: Record<string, string> = { manual: "toi", tool: "ia", auto: "auto" };
+const SOURCE: Record<string, Key> = { manual: "memory.source.manual", tool: "memory.source.tool", auto: "memory.source.auto" };
 
 export function MemoryPanel({ open, projectId, projectName, onClose }: { open: boolean; projectId: string | null; projectName: string | null; onClose: () => void }) {
+  const { t, locale } = useT();
   const [scope, setScope] = useState<"global" | "project">("global");
   const [items, setItems] = useState<Memory[]>([]);
   const [query, setQuery] = useState("");
@@ -27,14 +30,14 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(load, query ? 250 : 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(load, query ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [open, load, query]);
 
   const add = async () => {
     if (!draft.trim()) return;
     const r = await api.addMemory(draft, effective === "project" ? projectId : null);
-    setNote(r.duplicate ? "Déjà en mémoire (rafraîchi)." : "");
+    setNote(r.duplicate ? t("memory.duplicate") : "");
     setDraft("");
     load();
   };
@@ -61,25 +64,24 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
     <aside className={`drawer ${open ? "open" : ""}`} aria-hidden={!open}>
       <div className="drawer-head">
         <h2>
-          <Brain size={16} /> Mémoire <span className="muted small">· {items.length}</span>
+          <Brain size={16} /> {t("common.memory")} <span className="muted small">· {items.length}</span>
         </h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
           <X size={18} />
         </button>
       </div>
       <div className="drawer-body">
         <p className="muted small">
-          Faits durables stockés dans la base, retrouvés par le sens à chaque message, quel que soit le modèle. Ajoutés par toi, par l&apos;IA (outil
-          <code> remember</code>) ou automatiquement après une réponse.
+          {t("memory.helpBefore")} <code>remember</code> {t("memory.helpAfter")}
         </p>
 
         {projectId && (
           <div className="tabs">
             <button type="button" className={effective === "global" ? "active" : ""} onClick={() => setScope("global")}>
-              Globale
+              {t("memory.global")}
             </button>
             <button type="button" className={effective === "project" ? "active" : ""} onClick={() => setScope("project")}>
-              Projet · {projectName}
+              {t("memory.project", { name: projectName ?? "" })}
             </button>
           </div>
         )}
@@ -90,20 +92,20 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={2}
-            placeholder={effective === "project" ? "Un fait propre à ce projet…" : "ex. Je code en TypeScript strict et je préfère des réponses courtes."}
+            placeholder={effective === "project" ? t("memory.placeholderProject") : t("memory.placeholder")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) add();
             }}
           />
           <button type="button" className="btn btn-primary" onClick={add} disabled={!draft.trim()}>
-            <Plus size={14} /> Ajouter
+            <Plus size={14} /> {t("memory.add")}
           </button>
         </div>
         {note && <p className="small warn">{note}</p>}
 
         <label className="search">
           <Search size={14} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Chercher par le sens…" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("memory.search")} />
         </label>
 
         <ul className="mem-list">
@@ -114,10 +116,10 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
                   <textarea className="input" value={editing.text} onChange={(e) => setEditing({ id: m.id, text: e.target.value })} rows={3} autoFocus />
                   <div className="mem-actions">
                     <span className="spacer" />
-                    <button type="button" className="icon-btn" onClick={() => setEditing(null)} title="Annuler">
+                    <button type="button" className="icon-btn" onClick={() => setEditing(null)} title={t("common.cancel")}>
                       <X size={14} />
                     </button>
-                    <button type="button" className="icon-btn" onClick={save} title="Enregistrer">
+                    <button type="button" className="icon-btn" onClick={save} title={t("common.save")}>
                       <Check size={14} />
                     </button>
                   </div>
@@ -126,14 +128,14 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
                 <>
                   <p>{m.content}</p>
                   <div className="mem-actions">
-                    <span className={`chip chip-src-${m.source}`}>{SOURCE[m.source] ?? m.source}</span>
-                    {typeof m.score === "number" && <span className="muted small">{Math.round(m.score * 100)} %</span>}
-                    <span className="muted small">{new Date(m.updated_at).toLocaleDateString("fr-FR")}</span>
+                    <span className={`chip chip-src-${m.source}`}>{SOURCE[m.source] ? t(SOURCE[m.source]) : m.source}</span>
+                    {typeof m.score === "number" && <span className="muted small">{Math.round(m.score * 100)}{locale === "fr-FR" ? " %" : "%"}</span>}
+                    <span className="muted small">{new Date(m.updated_at).toLocaleDateString(locale)}</span>
                     <span className="spacer" />
-                    <button type="button" className="icon-btn" onClick={() => setEditing({ id: m.id, text: m.content })} title="Modifier">
+                    <button type="button" className="icon-btn" onClick={() => setEditing({ id: m.id, text: m.content })} title={t("common.edit")}>
                       <Pencil size={13} />
                     </button>
-                    <button type="button" className={`icon-btn ${armed === m.id ? "danger" : ""}`} onClick={() => remove(m.id)} title={armed === m.id ? "Cliquer encore pour oublier" : "Oublier"}>
+                    <button type="button" className={`icon-btn ${armed === m.id ? "danger" : ""}`} onClick={() => remove(m.id)} title={armed === m.id ? t("memory.forgetConfirm") : t("memory.forget")}>
                       <Trash2 size={13} />
                     </button>
                   </div>
@@ -141,7 +143,7 @@ export function MemoryPanel({ open, projectId, projectName, onClose }: { open: b
               )}
             </li>
           ))}
-          {!items.length && <p className="muted small pad">{query ? "Rien trouvé." : "Rien en mémoire pour l'instant."}</p>}
+          {!items.length && <p className="muted small pad">{query ? t("common.nothingFound") : t("memory.empty")}</p>}
         </ul>
       </div>
     </aside>
