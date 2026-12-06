@@ -1,5 +1,6 @@
 "use client";
 
+import type { ImagePart } from "@/lib/extract";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brain, Cpu, Download, FolderInput, Menu } from "lucide-react";
 import { AUTO_MODE, DEFAULT_MODES, type Mode } from "@/lib/catalog";
@@ -106,7 +107,7 @@ export function Atelier() {
 
   // File d'attente (#7) : messages écrits pendant une réponse, envoyés ensemble à la fin ;
   // « forcer » arrête la réponse et ajoute tout au dernier message envoyé.
-  type Queued = { text: string; links: string[] };
+  type Queued = { text: string; links: string[]; images: ImagePart[] };
   const [queue, setQueue] = useState<Queued[]>([]);
   const queueRef = useRef<Queued[]>([]);
   queueRef.current = queue;
@@ -259,7 +260,7 @@ export function Atelier() {
 
   // ── Envoi ──────────────────────────────────────────────────────────────
   const run = useCallback(
-    async (req: Omit<ChatRequest, "mode" | "web" | "projectId">, optimistic?: { content: string; replaceFrom?: number }) => {
+    async (req: Omit<ChatRequest, "mode" | "web" | "projectId">, optimistic?: { content: string; replaceFrom?: number; images?: ImagePart[] }) => {
       setError(null);
       setHighlightId(null);
       if (optimistic) {
@@ -277,6 +278,7 @@ export function Atelier() {
             status: "done",
             stats: null,
             created_at: new Date().toISOString(),
+            ...(optimistic.images?.length ? { attachments: optimistic.images.map((i) => ({ name: i.name, mime: i.mime, url: i.preview })) } : {}),
           },
         ]);
       } else if (req.regenerateFrom) {
@@ -402,25 +404,27 @@ export function Atelier() {
   );
 
   // ── File d'attente (#7) ─────────────────────────────────────────────────
+  // Images (#28) : envoyées sans l'aperçu ; l'aperçu sert au message affiché tout de suite
+  const wire = (images: ImagePart[]) => (images.length ? images.map(({ name, mime, data }) => ({ name, mime, data })) : undefined);
   const runRef = useRef(run);
   runRef.current = run;
 
   const send = useCallback(
-    (text: string, links: string[]) => {
-      if (streaming) setQueue((q) => [...q, { text, links }]);
-      else run({ content: text, links }, { content: text });
+    (text: string, links: string[], images: ImagePart[] = []) => {
+      if (streaming) setQueue((q) => [...q, { text, links, images }]);
+      else run({ content: text, links, images: wire(images) }, { content: text, images });
     },
     [streaming, run],
   );
 
   const force = useCallback(
-    (text: string, links: string[]) => {
-      const items = [...queueRef.current, ...(text ? [{ text, links }] : [])];
+    (text: string, links: string[], images: ImagePart[] = []) => {
+      const items = [...queueRef.current, ...(text || images.length ? [{ text, links, images }] : [])];
       if (!items.length) return;
-      const merged = { text: items.map((i) => i.text).join("\n\n"), links: items.flatMap((i) => i.links) };
+      const merged = { text: items.map((i) => i.text).join("\n\n"), links: items.flatMap((i) => i.links), images: items.flatMap((i) => i.images) };
       if (!streaming) {
         setQueue([]);
-        run({ content: merged.text, links: merged.links, origin: "queued" }, { content: merged.text });
+        run({ content: merged.text, links: merged.links, images: wire(merged.images), origin: "queued" }, { content: merged.text, images: merged.images });
       } else if (lastUserRef.current) {
         setQueue([]);
         forceRef.current = merged;
@@ -441,14 +445,15 @@ export function Atelier() {
       const prev = lu.content || rowsRef.current.find((r) => r.id === lu.id)?.content || "";
       const content = [prev, forced.text].filter(Boolean).join("\n\n");
       // Laisse le serveur enregistrer la réponse interrompue avant de la remplacer
-      setTimeout(() => runRef.current({ content, editMessageId: lu.id, links: forced.links, origin: "merged" }, { content, replaceFrom: lu.id }), 700);
+      setTimeout(() => runRef.current({ content, editMessageId: lu.id, links: forced.links, images: wire(forced.images), origin: "merged" }, { content, replaceFrom: lu.id, images: forced.images }), 700);
       return;
     }
     const q = queueRef.current;
     if (!q.length) return;
     setQueue([]);
     const content = q.map((i) => i.text).join("\n\n");
-    setTimeout(() => runRef.current({ content, links: q.flatMap((i) => i.links), origin: "queued" }, { content }), 300);
+    const imgs = q.flatMap((i) => i.images);
+    setTimeout(() => runRef.current({ content, links: q.flatMap((i) => i.links), images: wire(imgs), origin: "queued" }, { content, images: imgs }), 300);
   }, [streaming]);
 
   const compact = useCallback(async (): Promise<string | null> => {

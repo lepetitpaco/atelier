@@ -48,6 +48,8 @@ export type ChatRequest = {
   origin?: "queued" | "merged";
   /** Langue de l'interface (#23) pour les statuts et erreurs affichés ; les consignes restent en français. */
   lang?: "fr" | "en";
+  /** Images jointes (#28), réduites par le navigateur : base64 sans préfixe. */
+  images?: { name: string; mime: string; data: string }[];
 };
 
 export type UiToolEvent = {

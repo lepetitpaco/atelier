@@ -31,6 +31,8 @@ export type MessageRow = {
   status: string;
   stats: (RunStats & { summary?: string; error?: boolean; args?: Record<string, unknown>; data?: unknown }) | null;
   created_at: string;
+  /** Images jointes (#28) : `id` une fois enregistrées (image servie par /api/attachments/:id), `url` = aperçu avant. */
+  attachments?: { id?: number; name: string; mime: string; url?: string }[];
 };
 
 export type Memory = { id: number; project_id: string | null; content: string; source: string; conversation_id: string | null; created_at: string; updated_at: string; score?: number };
@@ -194,7 +196,7 @@ export async function pullModel(name: string, onEvent: (e: PullEvent) => void, s
 export type Part = { type: "text"; text: string } | { type: "thinking"; text: string } | { type: "tool"; tool: UiToolEvent };
 
 export type Turn =
-  | { kind: "user"; id: number; content: string; created_at: string }
+  | { kind: "user"; id: number; content: string; created_at: string; attachments?: MessageRow["attachments"] }
   | { kind: "assistant"; key: string; parts: Part[]; status: string; stats: RunStats | null; model: string | null; userId: number | null; lastId: number }
   | { kind: "compacted"; key: string; count: number };
 
@@ -215,7 +217,7 @@ export function groupTurns(rows: MessageRow[], summaryUpto = 0): Turn[] {
     if (r.role === "user") {
       current = null;
       lastUser = r.id;
-      turns.push({ kind: "user", id: r.id, content: r.content, created_at: r.created_at });
+      turns.push({ kind: "user", id: r.id, content: r.content, created_at: r.created_at, attachments: r.attachments });
       continue;
     }
     if (!current) {

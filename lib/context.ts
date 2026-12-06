@@ -3,6 +3,8 @@
  * Compactage (manuel ou auto au-delà de AUTO_COMPACT_PERCENT) : les anciens messages sont résumés
  * en base ; ils restent affichés dans l'interface mais ne sont plus renvoyés au modèle.
  */
+import { imagesForModel } from "./attachments";
+import { IMAGE_TOKENS } from "./filetypes";
 import { config } from "./config";
 import { chatOnce, type OllamaMessage } from "./ollama";
 import { getConversation, getMessages, setSummary, toOllamaMessages, type MessageRow } from "./conversations";
@@ -11,7 +13,7 @@ import { getConversation, getMessages, setSummary, toOllamaMessages, type Messag
 export const estimateTokens = (text: string) => Math.ceil(text.length / 3.6);
 
 export function estimateMessages(messages: OllamaMessage[]): number {
-  return messages.reduce((n, m) => n + estimateTokens(m.content) + (m.tool_calls ? estimateTokens(JSON.stringify(m.tool_calls)) : 0) + 4, 0);
+  return messages.reduce((n, m) => n + estimateTokens(m.content) + (m.tool_calls ? estimateTokens(JSON.stringify(m.tool_calls)) : 0) + (m.images?.length ?? 0) * IMAGE_TOKENS + 4, 0);
 }
 
 const shorten = (m: OllamaMessage, max: number): OllamaMessage =>
@@ -77,14 +79,15 @@ export function summaryBlock(summary: string | null): string {
   return summary ? `## Résumé de la conversation jusqu'ici (compactée)\n${summary}` : "";
 }
 
-export function historyFor(conversationId: string): { messages: OllamaMessage[]; summary: string | null; summarized: number } {
+/** `vision` (#28) : le modèle voit les images → les plus récentes partent avec leur message. */
+export function historyFor(conversationId: string, vision = false): { messages: OllamaMessage[]; summary: string | null; summarized: number } {
   const conv = getConversation(conversationId);
   if (!conv) return { messages: [], summary: null, summarized: 0 };
   const rows = getMessages(conversationId, conv.summary_upto);
   const summarized = conv.summary_upto
     ? (getMessages(conversationId).filter((r) => r.id <= conv.summary_upto && r.role !== "tool").length)
     : 0;
-  return { messages: toOllamaMessages(rows), summary: conv.summary, summarized };
+  return { messages: toOllamaMessages(rows, imagesForModel(conversationId), vision), summary: conv.summary, summarized };
 }
 
 export function usageFor(conversationId: string, systemTokens = 1200, limit = config.contextTokens): ContextUsage {

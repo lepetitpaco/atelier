@@ -218,6 +218,19 @@ export function Thread({
                 ) : (
                   <>
                     <div className="bubble">
+                      {turn.attachments && turn.attachments.length > 0 && (
+                        <div className="bubble-images">
+                          {turn.attachments.map((a, i) => {
+                            const src = a.url ?? `/api/attachments/${a.id}`;
+                            return (
+                              <a key={`${a.name}-${i}`} href={src} target="_blank" rel="noreferrer" title={t("thread.openImage", { name: a.name })}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={src} alt={a.name} loading="lazy" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
                       {text}
                       {files.length > 0 && (
                         <div className="bubble-files">

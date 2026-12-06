@@ -172,7 +172,28 @@ export function sameModel(a: string, b: string): boolean {
   return norm(a) === norm(b);
 }
 
-export type PullProgress = { status: string; total?: number; completed?: number; digest?: string; error?: string };
+/**
+ * Le modèle voit-il les images (#28) ? Demandé à Ollama (`capabilities` de /api/show), gardé en cache.
+ * Modèle absent ou Ollama injoignable : false (on annonce les images en texte plutôt que d'échouer).
+ */
+const visionCache = new Map<string, boolean>();
+export async function modelSeesImages(model: string): Promise<boolean> {
+  const key = model.includes(":") ? model : `${model}:latest`;
+  const known = visionCache.get(key);
+  if (known !== undefined) return known;
+  try {
+    const res = await fetch(`${config.ollamaUrl}/api/show`, { method: "POST", body: JSON.stringify({ model }) });
+    if (!res.ok) return false;
+    const info = (await res.json()) as { capabilities?: string[] };
+    const sees = !!info.capabilities?.includes("vision");
+    visionCache.set(key, sees);
+    return sees;
+  } catch {
+    return false;
+  }
+}
+
+export type PullProgress ={ status: string; total?: number; completed?: number; digest?: string; error?: string };
 
 export async function* pullModel(name: string, signal?: AbortSignal): AsyncGenerator<PullProgress> {
   const res = await fetch(`${config.ollamaUrl}/api/pull`, {

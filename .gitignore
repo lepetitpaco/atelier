@@ -8,3 +8,6 @@ next-env.d.ts
 .DS_Store
 logs/
 docker-compose.override.yml
+
+# Worker PDF.js copié au build (#28)
+public/pdf.worker.min.mjs

@@ -6,8 +6,9 @@
  * Contexte envoyé : prompt système (+ addendum du mode) · instructions et fichiers du projet ·
  * mémoire pertinente (globale + projet) · résumé de compactage · messages récents.
  */
+import { cleanImages, hasImages, insertAttachments } from "./attachments";
 import { config, systemPromptBase } from "./config";
-import { chatStream, listLoaded, sameModel, type OllamaMessage, type ToolCall } from "./ollama";
+import { chatStream, listLoaded, modelSeesImages, sameModel, type OllamaMessage, type ToolCall } from "./ollama";
 import { toolSpecs, runTool, parseToolArgs, type ToolResult } from "./tools";
 import { getMemo, memoBlock, pickNotable, writeNotes } from "./workmem";
 import { searchMemories, formatMemoriesForPrompt } from "./memory";
@@ -43,6 +44,8 @@ const READS_PER_STEP = 6;
 const NOTES_AT = 0.6;
 /** Étapes de l'éclaireur (petit modèle) avant que le gros modèle prenne la main. */
 const SCOUT_STEPS = 4;
+/** Modes essayés en Auto quand le message a des images et que le mode choisi ne les voit pas (#28). */
+const VISION_FALLBACK = ["polyvalent", "rapide", "reflechi"] as const; // jamais Recherche approfondie toute seule (CLAUDE.md)
 const SCOUT_ADDENDUM = [
   "## Phase de repérage",
   "Tu es l'éclaireur : un modèle plus puissant répondra ensuite à partir de ce que tu auras lu.",
@@ -92,6 +95,23 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     route = await routeMessage(routeText, { previousModel: conv?.model, hasLinks });
     mode = getMode(route.mode);
   } else mode = getMode(requested);
+  // Images jointes (#28) : en Auto, un mode dont le modèle les voit ; sinon on prévient (elles seront annoncées en texte)
+  const images = cleanImages(req.images);
+  const regenImages = !!req.regenerateFrom && !!conv && hasImages(conv.id, req.regenerateFrom);
+  const withImages = images.length > 0 || regenImages;
+  let visionNote: string | null = null;
+  if (withImages && !req.model?.trim() && !(await modelSeesImages(mode.model))) {
+    if (route) {
+      for (const id of VISION_FALLBACK) {
+        const alt = getMode(id);
+        if (await modelSeesImages(alt.model)) {
+          mode = alt;
+          route = { ...route, mode: id, reason: `${route.reason} · images` };
+          break;
+        }
+      }
+    } else visionNote = tr("status.noVision", { model: mode.model });
+  }
   const model = req.model?.trim() || mode.model;
   const storedMode = requested === "auto" ? "auto" : mode.id;
   if (!conv) conv = createConversation({ projectId: req.projectId ?? null, mode: storedMode, model });
@@ -115,16 +135,18 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const next = rows.find((r) => r.id > target.id);
     if (next) deleteMessagesFrom(convId, next.id);
   } else {
-    if (!content) {
+    if (!content && !images.length) {
       yield { type: "error", message: tr("server.emptyMessage") };
       return;
     }
     if (req.editMessageId) deleteMessagesFrom(convId, req.editMessageId);
     userMessageId = insertMessage({ conversationId: convId, role: "user", content }).id;
+    if (images.length) insertAttachments(convId, userMessageId, images);
   }
   touchConversation(convId);
   yield { type: "start", conversationId: convId, userMessageId, model, mode: mode.id };
   if (route) yield { type: "status", text: tr("status.auto", { mode: modeLabel(mode, lang), reason: route.reason }) };
+  if (visionNote) yield { type: "status", text: visionNote };
 
   // ── Chemins liés envoyés avec le message (nouvelle conversation) ───────
   for (const p of (req.links ?? []).slice(0, 20)) {
@@ -260,7 +282,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       }
       // Contexte qui se remplit pendant la réponse : les vieilles lectures deviennent des notes (#14)
       if (step > 0 && phase === "expert") {
-        const { messages: h0, summary: s0 } = historyFor(convId);
+        const { messages: h0, summary: s0 } = historyFor(convId, await modelSeesImages(stepModel));
         const used = estimateTokens(baseSystem) + estimateTokens(s0 ?? "") + estimateTokens(memoBlock(getMemo(convId))) + estimateMessages(h0);
         if (used > config.contextTokens * NOTES_AT) {
           const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 3);
@@ -273,7 +295,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         }
       }
 
-      const { messages: hist, summary } = historyFor(convId);
+      const { messages: hist, summary } = historyFor(convId, await modelSeesImages(stepModel));
       const system = [baseSystem, phase === "scout" ? SCOUT_ADDENDUM : scout ? AFTER_SCOUT : "", summaryBlock(summary), memoBlock(getMemo(convId)), summary ? RECALL_HINT : ""]
         .filter(Boolean)
         .join("\n\n");

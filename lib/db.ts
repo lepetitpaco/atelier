@@ -197,6 +197,18 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE conversations ADD COLUMN memo TEXT;
    ALTER TABLE usage_log ADD COLUMN notes INTEGER;
    ALTER TABLE usage_log ADD COLUMN notes_ms INTEGER;`,
+  // v6 — pièces jointes (#28) : images d'un message (réduites par le navigateur), supprimées avec lui
+  `CREATE TABLE attachments (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id       INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    conversation_id  TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    name             TEXT NOT NULL,
+    mime             TEXT NOT NULL,
+    data             BLOB NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX attachments_message ON attachments(message_id);
+  CREATE INDEX attachments_conversation ON attachments(conversation_id);`,
 ];
 
 function migrate(db: DB) {

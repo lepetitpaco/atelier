@@ -2447,3 +2447,62 @@ button.conv-row {
   min-height: 36px;
   max-width: 100%;
 }
+
+/* Pièces jointes images (#28) */
+.image-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px 0;
+}
+.image-chip {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--border-bright);
+  overflow: hidden;
+}
+.image-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.image-chip button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  cursor: pointer;
+}
+.bubble-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bubble-images a {
+  display: block;
+  flex: 0 1 auto;
+  max-width: 100%;
+  border: 1px solid var(--border-bright);
+  line-height: 0;
+}
+.bubble-images img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 240px;
+  max-height: 180px;
+}
+@media (max-width: 480px) {
+  .bubble-images img {
+    max-width: 100%;
+  }
+}
