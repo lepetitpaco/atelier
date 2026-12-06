@@ -12,7 +12,8 @@ export MSYS_NO_PATHCONV=1
 
 SVC=atelier
 BACKUP_DIR=${BACKUP_DIR:-backups}
-DEFAULT_PACK="qwen3.5:9b qwen3.5:4b gemma4:12b-it-qat embeddinggemma"
+# Un modèle par mode (doit rester aligné sur `recommended` dans lib/catalog.ts) : ~87 Go
+DEFAULT_PACK="qwen3.5:9b qwen3.5:4b embeddinggemma gemma4:26b-a4b-it-qat qwen3.6:35b-a3b-coding qwen4:35b-a3b"
 
 env_get() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '\r"'; }
 ATELIER_PORT=${ATELIER_PORT:-$(env_get ATELIER_PORT)}; ATELIER_PORT=${ATELIER_PORT:-3333}

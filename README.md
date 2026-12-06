@@ -44,6 +44,16 @@ Aucun autre service n'est nécessaire, et c'est voulu : Ollama et l'interface so
   - **Git Bash** (sans distro WSL) : `winget install ezwinports.make`, puis rouvrir Git Bash ;
   - **WSL** : `sudo apt install make`, avec l'intégration WSL de Docker Desktop activée pour ta distribution.
 
+- **Au moins 40 Go de RAM pour WSL**, pour les gros modèles (le défaut est la moitié de la RAM). Dans `C:\Users\<toi>\.wslconfig` :
+  ```ini
+  [wsl2]
+  memory=40GB
+
+  [experimental]
+  autoMemoryReclaim=gradual
+  ```
+  puis `wsl --shutdown` et relancer Docker Desktop. `autoMemoryReclaim` rend à Windows la mémoire que WSL n'utilise plus.
+
 Pour vérifier que Docker voit le GPU : `make check-gpu`.
 
 ## Installation
@@ -54,32 +64,28 @@ Depuis Git Bash ou WSL, dans le dossier du projet :
 make install
 ```
 
-Cette commande crée `.env`, construit l'image, démarre le container et télécharge le pack recommandé (environ 18 Go). Ouvre ensuite **http://localhost:3333**.
+Cette commande crée `.env`, construit l'image, démarre le container et télécharge le pack recommandé, un modèle par mode (environ 87 Go). Ouvre ensuite **http://localhost:3333**.
 
 Les modèles se gèrent aussi depuis l'interface : clique sur la puce GPU en haut à droite.
 
 ## Modèles choisis pour une RTX 4070 Super (12 Go)
 
-La vitesse vient d'un modèle qui tient **entièrement en VRAM** (poids + cache de contexte). Au-delà, Ollama répartit le modèle entre le GPU et la RAM : il est plus intelligent, mais nettement plus lent.
+Un modèle qui tient **entièrement en VRAM** (poids + cache de contexte) est le plus rapide. Au-delà, Ollama répartit le modèle entre le GPU et la RAM. Les modèles MoE (seule une petite partie travaille à chaque jeton) restent pourtant rapides : un 26B MoE va presque aussi vite qu'un 12B classique.
 
-| Mode | Modèle | Taille | Où |
-|---|---|---|---|
-| Rapide | `qwen3.5:4b` | 3,3 Go | 100 % GPU |
-| Polyvalent | `qwen3.5:9b` | 6,6 Go | 100 % GPU |
-| Réfléchi | `qwen3.5:9b` + réflexion | 6,6 Go | 100 % GPU |
-| Code | `qwen3.5:9b`, température 0,2 | 6,6 Go | 100 % GPU |
-| Code+ | `qwen3.6:35b-a3b-coding` (MoE, 3B actifs) | 23 Go | GPU + RAM (32 Go conseillés) |
-| Web | `qwen3.5:9b`, cherche toujours avant de répondre | 6,6 Go | 100 % GPU |
-| Recherche approfondie | `qwen3.5:9b` + réflexion, jusqu'à 18 étapes d'outils | 6,6 Go | 100 % GPU |
-| Embeddings | `embeddinggemma` (300M) | 0,6 Go | 100 % GPU |
+Vitesses mesurées sur la machine (contexte 32k, décembre 2026) :
 
-Autres modèles disponibles dans le catalogue :
+| Mode | Modèle | Taille | Où | Génération |
+|---|---|---|---|---|
+| Rapide | `qwen3.5:4b` | 3,3 Go | 100 % GPU | ~119 jetons/s |
+| Polyvalent | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
+| Code | `qwen3.5:9b`, température 0,2 | 6,6 Go | 100 % GPU | ~73 jetons/s |
+| Web | `qwen3.5:9b`, cherche toujours avant de répondre | 6,6 Go | 100 % GPU | ~73 jetons/s |
+| Réfléchi | `gemma4:26b-a4b-it-qat` (MoE, 4B actifs) + réflexion | 16 Go | GPU + RAM | ~49 jetons/s |
+| Code+ | `qwen3.6:35b-a3b-coding` (MoE, 3B actifs) | 23 Go | GPU + RAM | ~48 jetons/s |
+| Recherche approfondie | `qwen4:35b-a3b` (MoE, 3B actifs) + réflexion, jusqu'à 18 étapes d'outils | 37 Go | surtout RAM | ~23 jetons/s |
+| Embeddings | `embeddinggemma` (300M) | 0,6 Go | 100 % GPU | — |
 
-- `gemma4:12b-it-qat` : quantifié à l'entraînement, tient en VRAM.
-- `gemma4:26b-a4b-it-qat` : MoE.
-- `qwen4:35b-a3b` : le plus fort, mais il demande 48 Go de RAM.
-
-Tous sont gratuits (Apache 2.0 ou licence Gemma).
+Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la première fois. Tous sont gratuits (Apache 2.0 ou licence Gemma).
 
 ## Commandes
 

@@ -109,11 +109,11 @@ test("catalogue : ajustement à la VRAM d'une 4070 Super", () => {
   };
   assert.equal(fit("qwen3.5:9b"), "gpu");
   assert.equal(fit("qwen3.5:4b"), "gpu");
-  assert.equal(fit("gemma4:12b-it-qat"), "gpu");
+  assert.equal(fit("gemma4:26b-a4b-it-qat"), "hybrid");
   assert.equal(fit("qwen3.6:35b-a3b-coding"), "hybrid");
   assert.equal(fit("qwen4:35b-a3b"), "hybrid");
-  // chaque mode pointe vers un modèle du catalogue
-  for (const m of DEFAULT_MODES) assert.ok(CATALOG.some((c) => c.id === m.model), m.id);
+  // chaque mode pointe vers un modèle recommandé : le pack suffit pour que tous les modes marchent
+  for (const m of DEFAULT_MODES) assert.ok(CATALOG.some((c) => c.id === m.model && c.recommended), m.id);
 });
 
 test("ollama : noms de modèles et nvidia-smi", () => {

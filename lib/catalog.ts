@@ -46,17 +46,6 @@ export const CATALOG: CatalogModel[] = [
     recommended: true,
   },
   {
-    id: "gemma4:12b-it-qat",
-    label: "Gemma 4 12B (QAT)",
-    vendor: "Google",
-    sizeGb: 7.2,
-    params: "12B dense",
-    context: "256k",
-    caps: ["tools", "thinking", "vision"],
-    blurb: "Quantifié à l'entraînement (QAT) : qualité proche du plein format, tient en VRAM. Très bon en rédaction et en raisonnement.",
-    recommended: true,
-  },
-  {
     id: "embeddinggemma",
     label: "EmbeddingGemma",
     vendor: "Google",
@@ -75,7 +64,8 @@ export const CATALOG: CatalogModel[] = [
     params: "35B MoE · 3B actifs",
     context: "256k",
     caps: ["tools", "thinking", "code"],
-    blurb: "Spécialiste code, bien plus fort que les 9B. MoE : seuls 3B travaillent par jeton, donc utilisable en GPU + RAM (32 Go de RAM conseillés).",
+    blurb: "Spécialiste code, bien plus fort que les 9B. MoE : seuls 3B travaillent par jeton, donc rapide malgré la taille (~48 jetons/s mesurés). Mode Code+.",
+    recommended: true,
   },
   {
     id: "gemma4:26b-a4b-it-qat",
@@ -85,7 +75,8 @@ export const CATALOG: CatalogModel[] = [
     params: "26B MoE · 4B actifs",
     context: "256k",
     caps: ["tools", "thinking", "vision"],
-    blurb: "Raisonnement et synthèse de haut niveau, MoE rapide malgré la taille. Pour la recherche approfondie quand la qualité prime.",
+    blurb: "Raisonnement et synthèse de haut niveau. MoE : presque aussi rapide qu'un 12B (~49 jetons/s mesurés) pour un modèle bien plus gros. Mode Réfléchi.",
+    recommended: true,
   },
   {
     id: "qwen4:35b-a3b",
@@ -95,7 +86,8 @@ export const CATALOG: CatalogModel[] = [
     params: "35B MoE · 3B actifs",
     context: "1M",
     caps: ["tools", "thinking", "vision", "code"],
-    blurb: "Le plus fort de la liste (sorti en décembre 2026). Lourd : 48 Go de RAM conseillés, et plus lent car surtout en RAM.",
+    blurb: "Le plus fort de la liste (sorti en décembre 2026). Surtout en RAM, donc plus lent (~23 jetons/s mesurés) : Docker/WSL doit disposer d'au moins 40 Go (.wslconfig). Mode Recherche approfondie.",
+    recommended: true,
   },
 ];
 
@@ -145,9 +137,9 @@ export const DEFAULT_MODES: Mode[] = [
   {
     id: "reflechi",
     label: "Réfléchi",
-    hint: "Prend le temps de raisonner",
+    hint: "Gros modèle qui raisonne, GPU + RAM",
     icon: "brain",
-    model: "qwen3.5:9b",
+    model: "gemma4:26b-a4b-it-qat",
     think: true,
     web: true,
     temperature: 0.6,
@@ -196,9 +188,9 @@ export const DEFAULT_MODES: Mode[] = [
   {
     id: "deep",
     label: "Recherche approfondie",
-    hint: "Plan, dizaines de sources, rapport",
+    hint: "Plan, dizaines de sources, rapport (le plus fort, plus lent)",
     icon: "telescope",
-    model: "qwen3.5:9b",
+    model: "qwen4:35b-a3b",
     think: true,
     web: "force",
     temperature: 0.4,
