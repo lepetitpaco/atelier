@@ -78,7 +78,7 @@ make install
 
 Cette commande crée `.env`, construit l'image, démarre le container et télécharge le pack recommandé, un modèle par mode (environ 87 Go). Ouvre ensuite **http://localhost:3333**.
 
-Les modèles se gèrent aussi depuis l'interface : clique sur la puce GPU en haut à droite.
+Tout se règle ensuite dans l'interface, page **Réglages** (`/settings`) : ta machine, le modèle de chaque mode, la bibliothèque de modèles et la langue. La puce GPU en haut à droite ouvre un coup d'œil (mémoire graphique, modèles chargés, téléchargements) avec un lien vers cette page.
 
 ## Modèles choisis pour une RTX 4070 Super (12 Go, profil automatique)
 
@@ -127,9 +127,9 @@ Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Do
 
 \* seulement si la RAM suffit (le modèle déborde de la carte graphique vers la RAM ; Qwen 4 demande ~40 Go). Un mode sans gros modèle utilise le modèle du quotidien. Il y a toujours au moins un modèle (repli : Qwen 3.5 0.8B).
 
-Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans les réglages (puce GPU), on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier.
+Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans Réglages → Ta machine, on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier. Ceux de la même famille de machine sont proposés d'abord ; un réglage d'une autre famille (Mac sur un PC NVIDIA…) affiche un avertissement et un bouton pour revenir au réglage recommandé.
 
-Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pack recommandé** à télécharger en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
+Le profil est visible dans Réglages → Ta machine, avec un bouton pour télécharger tous ses modèles. Dans Réglages → Modèles, chaque modèle porte une étiquette pour ta machine : *tient dans ta carte*, *déborde en RAM, plus lent* (MoE), *déborde, très lent* (dense) ou *trop gros* ; les modèles qui ne sont pas choisis pour ta machine sont repliés sous « Autres modèles ». Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
 
 
 ## Commandes
