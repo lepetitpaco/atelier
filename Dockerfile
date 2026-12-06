@@ -6,6 +6,9 @@ FROM node:24-bookworm-slim AS node
 
 # Base commune : l'image officielle Ollama (Ubuntu + bibliothèques CUDA) + Node 24.
 FROM ollama/ollama:latest AS base
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libstdc++6 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
