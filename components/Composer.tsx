@@ -1,10 +1,12 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, FileText, Globe, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, ChevronDown, FileText, Globe, Link2, Paperclip, Square, X } from "lucide-react";
 import type { Mode } from "@/lib/catalog";
 import { langFromName, readTextFile, type CatalogEntry, type InstalledModel } from "@/lib/client";
 import { MODE_ICONS } from "./icons";
+import { LinkChips, LinkInput, useLinks, type PendingLink } from "./LinkedPaths";
+import { api } from "@/lib/client";
 
 export type ComposerHandle = { fill: (text: string) => void; focus: () => void };
 type Attachment = { name: string; content: string };
@@ -13,6 +15,8 @@ export const Composer = forwardRef<
   ComposerHandle,
   {
     streaming: boolean;
+    /** Conversation affichée (null = nouvelle) : les chemins liés s'y rattachent. */
+    conversationId: string | null;
     modes: Mode[];
     modeId: string;
     installed: InstalledModel[];
@@ -21,15 +25,18 @@ export const Composer = forwardRef<
     status: string | null;
     onMode: (id: string) => void;
     onWeb: (v: boolean) => void;
-    onSend: (text: string) => void;
+    onSend: (text: string, links: string[]) => void;
     onStop: () => void;
     onOpenModels: () => void;
   }
->(function Composer({ streaming, modes, modeId, installed, catalog, web, status, onMode, onWeb, onSend, onStop, onOpenModels }, ref) {
+>(function Composer({ streaming, conversationId, modes, modeId, installed, catalog, web, status, onMode, onWeb, onSend, onStop, onOpenModels }, ref) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingLink[]>([]);
+  const [linking, setLinking] = useState(false);
+  const { links, reload: reloadLinks } = useLinks({ conversationId });
   const area = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -48,6 +55,11 @@ export const Composer = forwardRef<
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
   }, [text]);
+
+  // Les liens envoyés avec le premier message sont créés côté serveur : relire à la fin de la réponse
+  useEffect(() => {
+    if (!streaming) reloadLinks();
+  }, [streaming, reloadLinks]);
 
   useEffect(() => {
     if (!menu) return;
@@ -75,9 +87,11 @@ export const Composer = forwardRef<
   const submit = () => {
     if (streaming || (!text.trim() && !files.length)) return;
     const attached = files.map((f) => `\n\n<fichier nom="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</fichier>`).join("");
-    onSend(`${text.trim()}${attached}`);
+    onSend(`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path));
     setText("");
     setFiles([]);
+    setPending([]);
+    setLinking(false);
   };
 
   if (!mode) return null;
@@ -95,8 +109,27 @@ export const Composer = forwardRef<
     >
       {status && <div className="composer-status"><span className="pulse-dot" /> {status}</div>}
       <div className="composer-box">
-        {files.length > 0 && (
+        {linking && (
+          <LinkInput
+            autoFocus
+            onCancel={() => setLinking(false)}
+            onLinked={async (p) => {
+              if (conversationId) {
+                await api.addLink(p.path, { conversationId });
+                reloadLinks();
+              } else setPending((prev) => [...prev.filter((x) => x.path !== p.path), p]);
+              setLinking(false);
+            }}
+          />
+        )}
+        {(files.length > 0 || links.length > 0 || pending.length > 0) && (
           <div className="attachments">
+            <LinkChips
+              links={links}
+              pending={pending}
+              onRemove={(id) => api.removeLink(id).then(reloadLinks)}
+              onRemovePending={(path) => setPending((prev) => prev.filter((x) => x.path !== path))}
+            />
             {files.map((f) => (
               <span key={f.name} className="attachment">
                 <FileText size={13} /> {f.name}
@@ -184,6 +217,15 @@ export const Composer = forwardRef<
           </button>
           <button type="button" className="toggle" onClick={() => fileInput.current?.click()} title="Joindre des fichiers texte ou code (ou glisser-déposer)">
             <Paperclip size={14} />
+          </button>
+          <button
+            type="button"
+            className={`toggle ${linking ? "on" : ""}`}
+            onClick={() => setLinking((v) => !v)}
+            aria-pressed={linking}
+            title="Lier un dossier ou un fichier de ta machine (lu sur place, en lecture seule)"
+          >
+            <Link2 size={14} />
           </button>
           <input
             ref={fileInput}

@@ -1482,6 +1482,34 @@ button.conv-row {
 .attachment button:hover {
   color: var(--bad);
 }
+/* Chemin lié : lu sur place, en cyan pour le distinguer d'une pièce jointe copiée */
+.attachment.linked {
+  border-color: rgba(var(--cyan-rgb), 0.45);
+}
+.attachment.linked svg:first-child {
+  color: var(--cyan);
+}
+.attachment.linked.warn,
+.attachment.linked.warn svg:first-child {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.link-input {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 0;
+}
+.link-input .input {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .toggle {
   display: inline-flex;
   align-items: center;

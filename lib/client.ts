@@ -33,6 +33,16 @@ export type Memory = { id: number; project_id: string | null; content: string; s
 export type Project = { id: string; name: string; description: string; instructions: string; color: string; created_at: string; updated_at: string; conversation_count?: number; file_count?: number };
 export type ProjectFile = { id: number; project_id: string; name: string; size: number; created_at: string };
 export type HistoryHit = { message_id: number; conversation_id: string; conversation_title: string; project_id: string | null; role: string; content: string; created_at: string };
+/** Chemin lié (lib/linkstore.ts, sans import serveur ici). */
+export type LinkInfo = {
+  id: number;
+  kind: "file" | "dir";
+  status: "pending" | "indexing" | "ready" | "error";
+  error: string | null;
+  file_count: number;
+  skipped: number;
+  display: string;
+};
 export type GpuInfo = { name: string; vramTotalMb: number; vramUsedMb: number; utilization: number; temperature: number; driver: string };
 export type LoadedModel = { name: string; size: number; sizeVram: number; gpuPercent: number; contextLength?: number };
 export type InstalledModel = { name: string; size: number; parameterSize?: string; quantization?: string; family?: string };
@@ -87,6 +97,13 @@ export const api = {
   deleteModel: (name: string) => fetch(`/api/models?name=${encodeURIComponent(name)}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
   warmup: (model?: string) => fetch("/api/models/warmup", send("POST", { model, wait: true })).then((r) => json<WarmupState>(r)),
   unload: (model: string) => fetch(`/api/models/warmup?model=${encodeURIComponent(model)}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
+  links: (owner: { conversationId?: string; projectId?: string }) =>
+    fetch(`/api/links?${new URLSearchParams(owner as Record<string, string>)}`).then((r) => json<{ links: LinkInfo[] }>(r)),
+  checkLink: (path: string) => fetch("/api/links", send("POST", { path, check: true })).then((r) => json<{ path: string; kind: "file" | "dir"; display: string }>(r)),
+  addLink: (path: string, owner: { conversationId?: string; projectId?: string }) =>
+    fetch("/api/links", send("POST", { path, ...owner })).then((r) => json<{ link: LinkInfo }>(r)),
+  syncLink: (id: number) => fetch("/api/links", send("PATCH", { id })).then((r) => json<{ link: LinkInfo }>(r)),
+  removeLink: (id: number) => fetch(`/api/links?id=${id}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
   pulls: () => fetch("/api/models/pull").then((r) => json<{ pulls: { name: string; state: "running" | "done" | "error" }[] }>(r)),
   setMode: (id: string, patch: { model?: string; think?: boolean }) => fetch("/api/modes", send("PUT", { id, ...patch })).then((r) => json<{ modes: Mode[] }>(r)),
   resetModes: () => fetch("/api/modes", send("DELETE")).then((r) => json<{ modes: Mode[] }>(r)),

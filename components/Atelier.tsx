@@ -452,6 +452,7 @@ export function Atelier() {
         <Composer
           ref={composer}
           streaming={streaming}
+          conversationId={activeId}
           modes={modes}
           modeId={mode.id}
           installed={installed}
@@ -460,7 +461,7 @@ export function Atelier() {
           status={status}
           onMode={setModeId}
           onWeb={setWeb}
-          onSend={(text) => run({ content: text }, { content: text })}
+          onSend={(text, links) => run({ content: text, links }, { content: text })}
           onStop={stop}
           onOpenModels={() => setPanel("models")}
         />

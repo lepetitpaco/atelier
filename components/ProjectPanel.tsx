@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, FolderKanban, Trash2, Upload, X } from "lucide-react";
 import { api, formatBytes, readTextFile, type Project, type ProjectFile } from "@/lib/client";
+import { LinkList } from "./LinkedPaths";
 
 const COLORS = ["amber", "cyan", "magenta", "lime", "violet", "red"];
 
@@ -178,6 +179,16 @@ export function ProjectPanel({
                 </li>
               ))}
             </ul>
+
+            <div className="section-head">
+              <span className="bullet" /> Dossiers et fichiers liés
+            </div>
+            <p className="muted small">
+              Des chemins de ta machine, lus sur place et jamais copiés ni modifiés (lecture seule). Le modèle peut les lister, les lire et y chercher
+              dans toutes les conversations du projet ; ce qui change est relu tout seul. Les fichiers sensibles (.env, clés, .ssh…) restent toujours
+              inaccessibles.
+            </p>
+            <LinkList projectId={projectId} />
 
             <div className="danger-zone">
               <button type="button" className={`btn ${armed === "project" ? "btn-danger" : "btn-ghost"}`} onClick={removeProject}>

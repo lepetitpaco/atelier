@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Brain, ChevronRight, Globe, History, Link2, Loader2, Search, TriangleAlert } from "lucide-react";
+import { Brain, ChevronRight, FileSearch, FileText, FolderTree, Globe, History, Link2, Loader2, Search, TriangleAlert } from "lucide-react";
 import type { UiToolEvent } from "@/lib/types";
 
 const META: Record<string, { label: string; icon: typeof Globe }> = {
@@ -10,6 +10,9 @@ const META: Record<string, { label: string; icon: typeof Globe }> = {
   search_history: { label: "Historique", icon: History },
   remember: { label: "Mémorisé", icon: Brain },
   recall: { label: "Mémoire", icon: Brain },
+  list_files: { label: "Dossier", icon: FolderTree },
+  read_file: { label: "Fichier", icon: FileText },
+  search_files: { label: "Recherche fichiers", icon: FileSearch },
 };
 
 type SearchData = { results?: Array<{ title: string; url: string; snippet: string }> };
