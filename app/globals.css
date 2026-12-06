@@ -757,6 +757,12 @@ button.conv-row {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
   animation: pop 0.14s var(--ease);
 }
+/* Profil matériel (#18) sous la jauge de VRAM */
+.profile-line {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
 /* Mémoire de travail (#15) dans la jauge de contexte */
 .ctx-pop:has(.ctx-memo) {
   width: min(440px, calc(100vw - 32px));

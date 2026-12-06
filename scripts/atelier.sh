@@ -12,8 +12,8 @@ export MSYS_NO_PATHCONV=1
 
 SVC=atelier
 BACKUP_DIR=${BACKUP_DIR:-backups}
-# Un modèle par mode (doit rester aligné sur `recommended` dans lib/catalog.ts) : ~87 Go
-DEFAULT_PACK="qwen3.5:9b qwen3.5:4b embeddinggemma gemma4:26b-a4b-it-qat qwen3.6:35b-a3b-coding qwen4:35b-a3b"
+# Pack de secours si le profil matériel n'est pas joignable (normalement : /api/profile, #18)
+DEFAULT_PACK="qwen3.5:9b embeddinggemma"
 
 env_get() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '\r"'; }
 ATELIER_PORT=${ATELIER_PORT:-$(env_get ATELIER_PORT)}; ATELIER_PORT=${ATELIER_PORT:-3333}
@@ -177,7 +177,19 @@ JS
 
 cmd_pack() {
   need_running
-  local models=("$@"); [ ${#models[@]} -eq 0 ] && read -ra models <<<"$DEFAULT_PACK"
+  local models=("$@")
+  if [ ${#models[@]} -eq 0 ]; then
+    # Pack du profil matériel de cette machine (lib/profiles.ts)
+    local pack
+    pack=$(compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(p=>console.log(p.tier+"|"+p.pack.join(" "))).catch(()=>{})' 2>/dev/null)
+    if [ -n "$pack" ]; then
+      ok "Profil ${pack%%|*} : ${pack#*|}"
+      read -ra models <<<"${pack#*|}"
+    else
+      warn "Profil matériel indisponible : pack minimal"
+      read -ra models <<<"$DEFAULT_PACK"
+    fi
+  fi
   for m in "${models[@]}"; do
     printf '\033[36m→ %s\033[0m\n' "$m"
     compose exec -T "$SVC" ollama pull "$m" || die "Échec du téléchargement de $m"

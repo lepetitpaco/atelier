@@ -42,8 +42,7 @@ export const CATALOG: CatalogModel[] = [
     params: "4B dense",
     context: "256k",
     caps: ["tools", "thinking", "vision"],
-    blurb: "Ultra rapide pour les questions simples, reformulations, résumés. Sait aussi appeler les outils.",
-    recommended: true,
+    blurb: "Le plus léger : modèle du quotidien des cartes de 6 Go et des machines sans GPU. Sait appeler les outils.",
   },
   {
     id: "embeddinggemma",
@@ -130,9 +129,9 @@ export const DEFAULT_MODES: Mode[] = [
   {
     id: "rapide",
     label: "Rapide",
-    hint: "Réponse instantanée, petit modèle",
+    hint: "Réponse courte et directe",
     icon: "zap",
-    model: "qwen3.5:4b",
+    model: "qwen3.5:9b",
     think: false,
     web: true,
     temperature: 0.6,

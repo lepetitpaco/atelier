@@ -61,6 +61,8 @@ export type ModelsInfo = {
   embedModel: string;
   contextTokens: number;
   warmup: WarmupState;
+  /** Profil matériel (#18) : palier et cartes, modèles choisis. */
+  profile: { tier: string; cards: string[]; hardware: { gpu: string; gpuName?: string; vramGb: number; ramGb: number }; notes: string[]; pack: string[] } | null;
 };
 export type Health = {
   ok: boolean;

@@ -80,7 +80,7 @@ Cette commande crée `.env`, construit l'image, démarre le container et téléc
 
 Les modèles se gèrent aussi depuis l'interface : clique sur la puce GPU en haut à droite.
 
-## Modèles choisis pour une RTX 4070 Super (12 Go)
+## Modèles choisis pour une RTX 4070 Super (12 Go, profil automatique)
 
 Un modèle qui tient **entièrement en VRAM** (poids + cache de contexte) est le plus rapide. Au-delà, Ollama répartit le modèle entre le GPU et la RAM. Les modèles MoE (seule une petite partie travaille à chaque jeton) restent pourtant rapides : un 26B MoE va presque aussi vite qu'un 12B classique.
 
@@ -89,7 +89,7 @@ Vitesses mesurées sur la machine (contexte 32k, décembre 2026) :
 | Mode | Modèle | Taille | Où | Génération |
 |---|---|---|---|---|
 | Auto | *(choisit l'un des modes ci-dessous)* | — | — | — |
-| Rapide | `qwen3.5:4b` | 3,3 Go | 100 % GPU | ~119 jetons/s |
+| Rapide | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
 | Polyvalent | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
 | Code | `qwen3.5:9b`, température 0,2 | 6,6 Go | 100 % GPU | ~73 jetons/s |
 | Web | `qwen3.5:9b`, cherche toujours avant de répondre | 6,6 Go | 100 % GPU | ~73 jetons/s |
@@ -99,6 +99,26 @@ Vitesses mesurées sur la machine (contexte 32k, décembre 2026) :
 | Embeddings | `embeddinggemma` (300M) | 0,6 Go | 100 % GPU | — |
 
 Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la première fois. Tous sont gratuits (Apache 2.0 ou licence Gemma).
+
+## Profils matériels : quels modèles pour quelle machine
+
+Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Docker ; sur Mac, les valeurs notées par `make setup`) et choisit ses modèles dans une liste fixe, faite à la main (`lib/profiles.ts`) :
+
+- **modèle du quotidien** : le meilleur qui tient **entier** en VRAM avec 32k de contexte et les embeddings. Il sert Rapide, Polyvalent, Code, Web, l'éclaireur et l'aiguillage d'Auto ;
+- **gros modèles** (MoE, qui peuvent déborder en RAM) : un pour le raisonnement, un pour le code, un pour la recherche approfondie, seulement si la machine les porte.
+
+| Palier | Cartes | Quotidien | Gros modèles |
+|---|---|---|---|
+| 6 Go | RTX 2060, 3050 | `qwen3.5:4b` | Code+ / Réfléchi si ≥ 32 Go de RAM |
+| 8 Go | RTX 3060 Ti, 3070, 4060, 5060 | `qwen3.5:9b` (contexte 16k) | idem |
+| 12 Go | RTX 3060 12 Go, 3080, 4070, 4070 Super, 5070 | `qwen3.5:9b` | 26B (Réfléchi), Code+, qwen4 si ~40 Go de RAM |
+| 16 Go | RTX 4060 Ti 16 Go, 4070 Ti Super, 4080, 5060 Ti, 5070 Ti, 5080 | `qwen3.5:9b` | idem, plus rapides |
+| 24 Go et plus | RTX 3090, 4090, 5090 | `gemma4:26b` (entier en VRAM) | Code+, qwen4 |
+| Mac Apple Silicon | selon la mémoire unifiée (~70 % pour le GPU) | `qwen3.5:9b` | 26B dès 32 Go, Code+ dès 36 Go, qwen4 dès 64 Go |
+| Sans GPU | — | `qwen3.5:4b` (lent) | — |
+
+Le profil est visible dans le gestionnaire de modèles (puce GPU), avec le **pack recommandé** à télécharger en un clic. Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
+
 
 ## Commandes
 
@@ -126,7 +146,7 @@ Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la
 | `ATELIER_PORT` | `3333` | Port de l'interface |
 | `OLLAMA_PORT` | `11434` | API Ollama exposée à Windows (VS Code, Continue, OpenCode…) |
 | `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU |
-| `WARMUP_MODEL` | *(le plus utilisé)* | Modèle préchargé au démarrage. Vide = le plus utilisé ces 7 derniers jours (journal), sinon celui du mode Polyvalent. Un message pour un autre modèle annule le préchargement |
+| `WARMUP_MODEL` | *(modèle du quotidien)* | Modèle préchargé au démarrage. Vide = le modèle du quotidien du profil matériel. Un message pour un autre modèle annule le préchargement |
 | `EMBED_MODEL` | `embeddinggemma` | Modèle d'embeddings |
 | `SEARXNG_URL` | *(vide)* | Vide = le SearXNG du compose ; sinon l'URL d'un autre SearXNG (format json activé). DuckDuckGo reste le repli |
 | `SEARXNG_SECRET` | *(générée)* | Clé du SearXNG du compose, créée par `make init` / `make up` |

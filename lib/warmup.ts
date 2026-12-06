@@ -6,7 +6,8 @@
 import { config } from "./config";
 import { db } from "./db";
 import { listInstalled, listLoaded, preload, sameModel } from "./ollama";
-import { getMode } from "./modes";
+import { getMode, getModes } from "./modes";
+import { currentProfile } from "./hardware";
 
 export type WarmupState = {
   state: "idle" | "loading" | "ready" | "missing" | "error" | "cancelled";
@@ -21,20 +22,25 @@ const g = globalThis as unknown as { __atelierWarmup?: WarmupState; __atelierWar
 /** Modèle le plus utilisé ces 7 derniers jours (journal d'utilisation), s'il y en a un. */
 function mostUsedModel(): string | null {
   try {
-    const row = db()
+    const rows = db()
       .prepare(
         `SELECT model FROM usage_log WHERE status = 'ok' AND at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')
-         GROUP BY model ORDER BY count(*) DESC, max(id) DESC LIMIT 1`,
+         GROUP BY model ORDER BY count(*) DESC, max(id) DESC`,
       )
-      .get() as { model: string } | undefined;
-    return row?.model ?? null;
+      .all() as { model: string }[];
+    // Seulement un modèle encore utilisé par un mode (le profil a pu changer la gamme)
+    const inUse = new Set(getModes().map((m) => m.model));
+    return rows.find((r) => inUse.has(r.model))?.model ?? null;
   } catch {
     return null;
   }
 }
 
-/** WARMUP_MODEL, sinon le plus utilisé, sinon celui du mode Polyvalent. */
-export const defaultModel = () => config.warmupModel || mostUsedModel() || getMode("polyvalent").model;
+/**
+ * WARMUP_MODEL, sinon le modèle du quotidien du profil (il sert Rapide, Polyvalent, Code, Web et la
+ * plupart des messages en Auto), sinon le plus utilisé, sinon celui du mode Polyvalent.
+ */
+export const defaultModel = () => config.warmupModel || currentProfile()?.daily || mostUsedModel() || getMode("polyvalent").model;
 
 export const warmupState = (): WarmupState => g.__atelierWarmup ?? { state: "idle", model: defaultModel() };
 

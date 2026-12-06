@@ -13,6 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
+import { cardsFor, chooseProfile } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
@@ -339,4 +340,57 @@ test("mode Auto : repérage par l'éclaireur sur une analyse d'ensemble d'un dos
   assert.equal(small?.mode, "code_plus");
   assert.ok(!small?.scout); // question ciblée : pas de repérage
   assert.ok(!ruleRoute("analyse ce texte de loi")?.scout); // sans dossier lié : pas de repérage
+});
+
+test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
+  const nv = (vramGb: number, ramGb: number) => chooseProfile({ gpu: "nvidia", gpuName: "RTX", vramGb, ramGb });
+
+  // Cette machine : RTX 4070 Super 12 Go, 40 Go de RAM pour WSL
+  const me = nv(12, 39.2);
+  assert.equal(me.tier, "NVIDIA 12 Go");
+  assert.equal(me.daily, "qwen3.5:9b");
+  assert.equal(me.contextTokens, 32768);
+  assert.deepEqual([me.modes.rapide, me.modes.polyvalent, me.modes.code, me.modes.web], Array(4).fill("qwen3.5:9b"));
+  assert.equal(me.modes.reflechi, "gemma4:26b-a4b-it-qat");
+  assert.equal(me.modes.code_plus, "qwen3.6:35b-a3b-coding");
+  assert.equal(me.modes.deep, "qwen4:35b-a3b");
+  assert.ok(!me.pack.includes("qwen3.5:4b")); // plus d'alternance 4B ↔ 9B
+  assert.ok(me.pack.includes("embeddinggemma"));
+
+  // Même carte, WSL laissé à 16 Go : pas de qwen4, et on le dit
+  const lowRam = nv(12, 16);
+  assert.equal(lowRam.deep, undefined);
+  assert.ok(lowRam.notes.some((n) => /wslconfig/.test(n)));
+
+  // 8 Go : 9B avec contexte réduit
+  const eight = nv(8, 32);
+  assert.equal(eight.daily, "qwen3.5:9b");
+  assert.equal(eight.contextTokens, 16384);
+
+  // 6 Go : 4B
+  assert.equal(nv(6, 16).daily, "qwen3.5:4b");
+
+  // 24 Go : le 26B tient entier → devient le modèle du quotidien
+  const big = nv(24, 64);
+  assert.equal(big.daily, "gemma4:26b-a4b-it-qat");
+  assert.equal(big.reasoner, undefined); // déjà le quotidien
+  assert.equal(big.modes.reflechi, "gemma4:26b-a4b-it-qat");
+  assert.equal(big.modes.deep, "qwen4:35b-a3b");
+
+  // Mac : mémoire unifiée, rien ne déborde
+  const mac = (gb: number) => chooseProfile({ gpu: "apple", gpuName: "Apple M3 Pro", vramGb: gb, ramGb: gb });
+  assert.equal(mac(16).daily, "qwen3.5:9b");
+  assert.equal(mac(16).coder, undefined);
+  assert.equal(mac(36).coder, "qwen3.6:35b-a3b-coding");
+  assert.equal(mac(36).deep, undefined);
+  assert.equal(mac(64).deep, "qwen4:35b-a3b");
+
+  // Sans GPU : petit modèle, et on prévient
+  const cpu = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 32 });
+  assert.equal(cpu.daily, "qwen3.5:4b");
+  assert.ok(cpu.notes.some((n) => /CPU/.test(n)));
+
+  // Chaque modèle choisi existe dans le catalogue, et chaque palier affiche ses cartes
+  for (const p of [me, eight, big, mac(36), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
+  assert.ok(cardsFor({ gpu: "nvidia", vramGb: 16, ramGb: 32 }).cards.includes("RTX 5080"));
 });

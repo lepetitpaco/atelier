@@ -180,15 +180,31 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                 </div>
               ))}
             </div>
+            {info.profile && (
+              <div className="profile-line small">
+                <b>Profil {info.profile.tier}</b>
+                <span className="muted">
+                  {" "}
+                  · {info.profile.hardware.ramGb.toFixed(0)} Go de RAM pour les modèles
+                  {info.profile.cards.length > 0 && ` · comme ${info.profile.cards.slice(0, 3).join(", ")}${info.profile.cards.length > 3 ? "…" : ""}`}
+                </span>
+                {info.profile.notes.map((n) => (
+                  <div key={n} className="muted">
+                    {n}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* ── Pack recommandé ──────────────────────────────── */}
           {missingRecommended.length > 0 && (
             <section className="panel panel-cta">
               <div>
-                <b>Pack recommandé pour ta carte</b>
+                <b>Pack recommandé pour cette machine</b>
                 <p className="muted small">
-                  {missingRecommended.map((m) => m.label).join(" · ")} ({missingRecommended.reduce((n, m) => n + m.sizeGb, 0).toFixed(1)} Go). Tout tient en VRAM.
+                  {missingRecommended.map((m) => m.label).join(" · ")} ({missingRecommended.reduce((n, m) => n + m.sizeGb, 0).toFixed(1)} Go à télécharger). Choisi
+                  selon le profil : le modèle du quotidien tient entier en VRAM, les gros modèles débordent en RAM.
                 </p>
               </div>
               <button type="button" className="btn btn-primary" onClick={pullRecommended} disabled={missingRecommended.some((m) => pulls[m.id] && !pulls[m.id].done && !pulls[m.id].error)}>

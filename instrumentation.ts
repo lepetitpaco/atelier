@@ -11,7 +11,10 @@ export async function register() {
   const { startSystemWatch } = await import("./lib/usage");
   startSystemWatch();
   // Laisse Ollama finir de démarrer, puis reprend et précharge sans bloquer le serveur.
-  setTimeout(() => {
+  const { initProfile } = await import("./lib/hardware");
+  setTimeout(async () => {
+    // Profil matériel (#18) : quels modèles pour cette machine, avant le préchargement
+    await initProfile().catch((err) => console.error("[atelier] profil matériel :", (err as Error).message));
     try {
       resumePending();
     } catch (err) {

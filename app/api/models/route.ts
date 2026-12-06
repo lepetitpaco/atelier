@@ -3,6 +3,7 @@ import { CATALOG, fitsInVram, kvCacheGb } from "@/lib/catalog";
 import { deleteModel, gpuInfo, listInstalled, listLoaded, sameModel } from "@/lib/ollama";
 import { getModes } from "@/lib/modes";
 import { warmupState } from "@/lib/warmup";
+import { currentProfile } from "@/lib/hardware";
 import { fail, isModelName, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,11 @@ export async function GET() {
     gpuInfo(),
   ]);
   const vramGb = gpu ? gpu.vramTotalMb / 1024 : 12;
+  const profile = currentProfile();
   const catalog = CATALOG.map((m) => ({
     ...m,
+    // Recommandé = dans le pack du profil de cette machine (#18), sinon le choix du catalogue
+    recommended: profile ? profile.pack.some((p) => sameModel(p, m.id)) : m.recommended,
     installed: !!installed?.some((i) => sameModel(i.name, m.id)),
     fit: m.caps.includes("embed") ? "gpu" : fitsInVram(m.sizeGb, vramGb, kvCacheGb(m, config.contextTokens)),
   }));
@@ -28,6 +32,7 @@ export async function GET() {
     gpu,
     vramGb: Math.round(vramGb * 10) / 10,
     modes: getModes(),
+    profile,
     embedModel: config.embedModel,
     contextTokens: config.contextTokens,
     warmup: warmupState(),

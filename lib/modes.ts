@@ -1,12 +1,17 @@
-/** Modes : valeurs par défaut du catalogue + choix de l'utilisateur stockés en base. */
+/**
+ * Modes : valeurs par défaut du catalogue, modèles choisis par le profil matériel (lib/profiles.ts),
+ * puis choix de l'utilisateur stockés en base (jamais écrasés par le profil).
+ */
 import { DEFAULT_MODES, type Mode, type ModeId } from "./catalog";
 import { getSetting, setSetting } from "./db";
+import { currentProfile } from "./hardware";
 
 type Overrides = Partial<Record<ModeId, Partial<Pick<Mode, "model" | "think" | "temperature">>>>;
 
 export function getModes(): Mode[] {
   const o = getSetting<Overrides>("modes", {});
-  return DEFAULT_MODES.map((m) => ({ ...m, ...(o[m.id] ?? {}) }));
+  const p = currentProfile();
+  return DEFAULT_MODES.map((m) => ({ ...m, ...(p ? { model: p.modes[m.id as Exclude<ModeId, "auto">] ?? m.model } : {}), ...(o[m.id] ?? {}) }));
 }
 
 export function getMode(id: string | null | undefined): Mode {
