@@ -9,5 +9,6 @@
 - Logique testable = fonction pure dans `lib/`, testée dans `lib/*.test.ts` (`npm test`).
 - Faux Ollama pour tester sans GPU : `node test/fake-ollama.mjs 11555`.
 - Téléchargements de modèles : `lib/pulls.ts`, gérés côté serveur. Ceux en cours sont notés dans `settings.pendingPulls` et repris au démarrage (`instrumentation.ts`).
+- Journaux pour analyser l'usage : `usage_log` (une ligne par réponse, sans contenu de message) et `system_log` (machine toutes les 5 min), écrits par `lib/usage.ts` ; alertes calculées dans `lib/watch.ts` (fonctions pures). Lire avec `make usage` / `make usage-export`.
 - Le `Makefile` ne fait qu'appeler `scripts/atelier.sh` : la logique va dans le script (sous Windows, make abîme les accents et les guillemets des recettes). Doit marcher dans Git Bash, WSL et Linux.
 - Interface en français. Commits atomiques, sans mention d'IA dans les messages.

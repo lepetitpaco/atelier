@@ -13,7 +13,7 @@ import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { detectAnomalies, median, parseMeminfo, systemWarnings } from "./watch";
+import { detectAnomalies, median, parseMeminfo, scriptLeak, systemWarnings } from "./watch";
 
 test("vecteurs : aller-retour BLOB et cosinus", () => {
   const v = [0.1, -0.5, 2];
@@ -187,4 +187,14 @@ test("surveillance : mémoire, médiane et lenteurs anormales", () => {
   const sys = { ramTotalMb: 40000, ramAvailableMb: 1500, swapUsedMb: 2048, gpuTemp: 88 };
   assert.equal(systemWarnings(sys).length, 3);
   assert.deepEqual(systemWarnings({ ramTotalMb: 40000, ramAvailableMb: 20000, swapUsedMb: 0, gpuTemp: 60 }), []);
+});
+
+test("surveillance : caractères chinois glissés dans une réponse en français", () => {
+  assert.equal(scriptLeak("Comment ça marche ?", "Une pompe à chaleur capte la chaleur."), null);
+  const leak = scriptLeak("Comment ça marche ?", "La pompe 热泵 capte la chaleur 的 de l'air.");
+  assert.match(leak ?? "", /^3 caractère/);
+  // Appels répétés : pas d'état caché dans l'expression régulière
+  assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
+  assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
+  assert.ok(scriptLeak("Bonjour", "Salut 你好"));
 });

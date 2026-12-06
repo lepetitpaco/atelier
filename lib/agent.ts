@@ -272,6 +272,8 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       toolErrors: log.toolErrors,
       memoriesUsed: stats.memoriesUsed,
       compacted: log.compacted,
+      question: userText,
+      answer: lastAnswer,
     });
   }
 }

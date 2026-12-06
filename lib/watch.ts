@@ -98,6 +98,22 @@ export function detectAnomalies(run: RunFacts, base: Baseline, sys?: SystemSampl
   return out;
 }
 
+// Sans drapeau g : .test() ne garde pas d'état entre deux appels
+const CJK = /[぀-ヿ㐀-鿿가-힯]/;
+const CJK_ALL = new RegExp(CJK.source, "g");
+
+/**
+ * Caractères chinois/japonais/coréens glissés dans une réponse alors que la question n'en a pas
+ * (défaut connu de certains modèles chinois en français). Pur, testé.
+ */
+export function scriptLeak(question: string, answer: string): string | null {
+  if (CJK.test(question)) return null;
+  const found = answer.match(CJK_ALL);
+  if (!found?.length) return null;
+  const i = answer.search(CJK);
+  return `${found.length} caractère(s) chinois/japonais/coréens dans la réponse : « …${answer.slice(Math.max(0, i - 25), i + 10).replace(/\s+/g, " ")}… »`;
+}
+
 /** Avertissements sur l'état de la machine. Pur, testé. */
 export function systemWarnings(sys: SystemSample): string[] {
   const out: string[] = [];

@@ -7,7 +7,7 @@
  */
 import { db } from "./db";
 import { listLoaded } from "./ollama";
-import { detectAnomalies, median, sampleSystem, systemWarnings, type Baseline } from "./watch";
+import { detectAnomalies, median, sampleSystem, scriptLeak, systemWarnings, type Baseline } from "./watch";
 
 export type UsageEntry = {
   conversationId: string | null;
@@ -35,6 +35,9 @@ export type UsageEntry = {
   toolErrors?: number;
   memoriesUsed?: number;
   compacted?: boolean;
+  /** Textes utilisés seulement pour les contrôles (jamais enregistrés). */
+  question?: string;
+  answer?: string;
 };
 
 const n = (v: number | undefined) => (v === undefined || Number.isNaN(v) ? null : v);
@@ -61,6 +64,8 @@ export async function recordUsage(e: UsageEntry): Promise<void> {
     const base = baselineFor(e.model);
     const sys = await sampleSystem().catch(() => undefined);
     const warnings = e.status === "error" ? [] : detectAnomalies({ ...e }, base, sys);
+    const leak = e.question !== undefined && e.answer ? scriptLeak(e.question, e.answer) : null;
+    if (leak) warnings.push(leak);
     if (warnings.length) console.warn(`[atelier] ⚠ ${e.model} (${e.mode}) : ${warnings.join(" · ")}`);
     db()
       .prepare(
