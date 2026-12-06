@@ -14,22 +14,38 @@ export function estimateMessages(messages: OllamaMessage[]): number {
   return messages.reduce((n, m) => n + estimateTokens(m.content) + (m.tool_calls ? estimateTokens(JSON.stringify(m.tool_calls)) : 0) + 4, 0);
 }
 
+const shorten = (m: OllamaMessage, max: number): OllamaMessage =>
+  m.role === "tool" && m.content.length > max ? { ...m, content: `${m.content.slice(0, max)}\n[… résultat raccourci]` } : m;
+
 /**
- * Garde la fin de l'historique dans un budget de jetons : résultats d'outils anciens raccourcis,
- * jamais de début par un résultat d'outil orphelin. Pure, testée.
+ * Résultats d'outils anciens (au-delà des `recent` derniers messages) raccourcis à `max` caractères.
+ * Même règle pour l'envoi au modèle et pour la jauge de contexte. Pure, testée.
+ */
+export function shrinkOldTools(messages: OllamaMessage[], max = 1500, recent = 6): OllamaMessage[] {
+  return messages.map((m, i) => (messages.length - i > recent ? shorten(m, max) : m));
+}
+
+/**
+ * Garde la fin de l'historique dans un budget de jetons. La dernière question de l'utilisateur est
+ * toujours gardée : si son échange (avec ses résultats d'outils) ne tient pas, ses résultats d'outils
+ * sont raccourcis davantage, sauf les plus récents. Jamais de début par un résultat d'outil orphelin.
+ * Pure, testée.
  */
 export function trimHistory(messages: OllamaMessage[], budgetTokens: number, oldToolMax = 1500): OllamaMessage[] {
+  let msgs = shrinkOldTools(messages, oldToolMax);
+  const lastUser = msgs.map((m) => m.role).lastIndexOf("user");
+  if (lastUser >= 0 && estimateMessages(msgs.slice(lastUser)) > budgetTokens) {
+    // Échange en cours trop gros (beaucoup de fichiers lus) : on garde l'essentiel de chaque lecture
+    msgs = msgs.map((m, i) => (i > lastUser && msgs.length - i > 3 ? shorten(m, 400) : m));
+  }
   const out: OllamaMessage[] = [];
   let used = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    let m = messages[i];
-    if (m.role === "tool" && messages.length - i > 6 && m.content.length > oldToolMax) {
-      m = { ...m, content: `${m.content.slice(0, oldToolMax)}\n[… résultat raccourci]` };
-    }
-    const size = estimateMessages([m]);
-    if (used + size > budgetTokens && out.length > 0) break;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const size = estimateMessages([msgs[i]]);
+    // On ne coupe qu'avant la dernière question, jamais elle ni ce qui suit
+    if (used + size > budgetTokens && out.length > 0 && i < lastUser) break;
     used += size;
-    out.unshift(m);
+    out.unshift(msgs[i]);
   }
   while (out.length && (out[0].role === "tool" || (out[0].role === "assistant" && out[0].tool_calls?.length))) out.shift();
   return out;
@@ -69,7 +85,8 @@ export function historyFor(conversationId: string): { messages: OllamaMessage[];
 
 export function usageFor(conversationId: string, systemTokens = 1200, limit = config.contextTokens): ContextUsage {
   const { messages, summary, summarized } = historyFor(conversationId);
-  const tokens = systemTokens + estimateMessages(messages) + estimateTokens(summary ?? "");
+  // Ce qui part vraiment au modèle : les vieux résultats d'outils sont raccourcis (comme trimHistory)
+  const tokens = systemTokens + estimateMessages(shrinkOldTools(messages)) + estimateTokens(summary ?? "");
   return { tokens, limit, percent: Math.min(100, Math.round((tokens / limit) * 100)), summarized, hasSummary: !!summary };
 }
 
@@ -77,7 +94,9 @@ export async function compactConversation(conversationId: string, model: string,
   const conv = getConversation(conversationId);
   if (!conv) throw new Error("Conversation introuvable");
   const rows = getMessages(conversationId, conv.summary_upto);
-  const cut = pickCompactionCut(rows, keep);
+  let cut = pickCompactionCut(rows, keep);
+  // Peu de messages mais beaucoup de jetons (fichiers lus, pages web) : on ne garde que le dernier échange
+  if (cut <= 0) cut = pickCompactionCut(rows, 2);
   if (cut <= 0) return null;
   const old = rows.slice(0, cut);
   const transcript = old
