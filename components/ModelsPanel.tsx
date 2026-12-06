@@ -100,6 +100,18 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
     }
   };
 
+  const unloadModel = async (name: string) => {
+    setBusy(name);
+    try {
+      await api.unload(name);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+      load();
+    }
+  };
+
   const setMode = async (id: string, patch: { model?: string; think?: boolean }) => {
     const r = await api.setMode(id, patch);
     setInfo((i) => (i ? { ...i, modes: r.modes } : i));
@@ -162,6 +174,9 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                   <span className={`chip ${l.gpuPercent >= 100 ? "chip-ok" : l.gpuPercent > 0 ? "chip-mid" : "chip-warn"}`}>
                     {l.gpuPercent >= 100 ? "100 % GPU" : l.gpuPercent > 0 ? `${l.gpuPercent} % GPU · reste en RAM` : "CPU !"}
                   </span>
+                  <button type="button" className="icon-btn" title="Décharger : libère la VRAM" onClick={() => unloadModel(l.name)} disabled={busy === l.name}>
+                    {busy === l.name ? <Loader2 size={13} className="spin" /> : <X size={13} />}
+                  </button>
                 </div>
               ))}
             </div>

@@ -206,12 +206,18 @@ export async function preload(name: string, numCtx = config.contextTokens): Prom
   await res.text();
 }
 
+/** Libère la VRAM occupée par un modèle (keep_alive: 0). Les modèles d'embeddings passent par /api/embed. */
 export async function unload(name: string): Promise<void> {
-  await fetch(`${config.ollamaUrl}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: name, prompt: "", keep_alive: 0 }),
-  });
+  const post = (path: string, payload: object) =>
+    fetch(`${config.ollamaUrl}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: name, keep_alive: 0, ...payload }),
+    });
+  let res = await post("/api/generate", { prompt: "" });
+  if (!res.ok) res = await post("/api/embed", { input: [] });
+  if (!res.ok) throw new Error(parseOllamaError(await res.text()) || `Ollama ${res.status}`);
+  await res.text();
 }
 
 // ── GPU ──────────────────────────────────────────────────────────────────────
