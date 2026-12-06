@@ -118,8 +118,25 @@ cmd_check-gpu() {
   ok "GPU visible par Docker : $name"
 }
 
-cmd_build()   { prepare; compose build; }
-cmd_rebuild() { prepare; compose build --no-cache && compose up -d; }
+# Après un build : images orphelines supprimées et cache de build plafonné (les couches récentes
+# restent pour reconstruire vite). Les volumes (modèles, base, SearXNG) ne sont jamais touchés.
+BUILD_CACHE_MAX=${BUILD_CACHE_MAX:-3gb}
+cleanup() {
+  docker image prune -f >/dev/null 2>&1
+  docker builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1
+  return 0
+}
+
+cmd_clean() {
+  local before after
+  before=$(docker system df --format '{{.Type}} {{.Size}}' | sed -n 's/^Build Cache //p')
+  cleanup
+  after=$(docker system df --format '{{.Type}} {{.Size}}' | sed -n 's/^Build Cache //p')
+  ok "Images orphelines supprimées · cache de build : $before → $after (plafond $BUILD_CACHE_MAX)"
+}
+
+cmd_build()   { prepare; compose build && cleanup; }
+cmd_rebuild() { prepare; compose build --no-cache && cleanup && compose up -d; }
 cmd_up()      { prepare; compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
 cmd_down()    { compose down; }
 cmd_restart() { prepare; compose up -d --force-recreate; }
@@ -313,7 +330,7 @@ cmd_restore() {
 }
 
 cmd_update() {
-  git pull --ff-only && prepare && compose build --pull && compose up -d && ok "À jour"
+  git pull --ff-only && prepare && compose build --pull && cleanup && compose up -d && ok "À jour"
 }
 
 cmd_nuke() {

@@ -109,6 +109,7 @@ Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la
 | `make warmup` | Précharge le modèle par défaut |
 | `make backup` / `make restore FILE=…` | Sauvegarde ou restauration de la base |
 | `make reindex` | Recalcule les embeddings (après un changement d'`EMBED_MODEL`) |
+| `make clean` | Supprime les images orphelines et plafonne le cache de build à 3 Go (fait aussi après chaque build ; jamais les volumes) |
 | `make update` | `git pull` + rebuild |
 | `make nuke` | Supprime tout (base et modèles) |
 
