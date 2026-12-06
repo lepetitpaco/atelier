@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# ─── Atelier — commandes appelées par le Makefile ─────────────────────────────
+# Toute la logique est ici plutôt que dans les recettes make : sous Windows, make
+# passe chaque recette à bash par la ligne de commande, ce qui abîme les accents et
+# réinterprète les guillemets. Un script lu directement par bash n'a pas ce problème.
+# Fonctionne dans Git Bash (Windows), WSL et Linux.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+# Git Bash : ne pas réécrire les chemins /data/… passés à docker.exe
+export MSYS_NO_PATHCONV=1
+
+SVC=atelier
+BACKUP_DIR=${BACKUP_DIR:-backups}
+DEFAULT_PACK="qwen3.5:9b qwen3.5:4b gemma4:12b-it-qat embeddinggemma"
+
+env_get() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 | tr -d '\r"'; }
+ATELIER_PORT=${ATELIER_PORT:-$(env_get ATELIER_PORT)}; ATELIER_PORT=${ATELIER_PORT:-3333}
+OLLAMA_PORT=${OLLAMA_PORT:-$(env_get OLLAMA_PORT)};    OLLAMA_PORT=${OLLAMA_PORT:-11434}
+URL="http://localhost:$ATELIER_PORT"
+
+ok()   { printf '\033[32m✓\033[0m %s\n' "$*"; }
+warn() { printf '\033[33m⚠\033[0m %s\n' "$*"; }
+die()  { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
+title(){ printf '\033[1m%s\033[0m\n' "$*"; }
+
+compose() { docker compose "$@"; }
+
+# exec dans le container. Avec un vrai terminal : mode interactif (la fenêtre Git Bash
+# classique, mintty, n'est pas une console Windows : docker.exe a besoin de winpty).
+# Sans terminal (redirection, script) : -T.
+cexec() {
+  if [ -t 0 ] && [ -t 1 ]; then
+    if [ "${MSYSTEM:-}" ] && [ "${TERM_PROGRAM:-}" = mintty ] && command -v winpty >/dev/null; then
+      winpty docker compose exec "$SVC" "$@"
+    else
+      compose exec "$SVC" "$@"
+    fi
+  else
+    compose exec -T "$SVC" "$@"
+  fi
+}
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$SVC" 2>/dev/null)" = true ]; }
+need_running() { running || die "Le container ne tourne pas : make up"; }
+
+# Script Node exécuté dans le container (aucune dépendance côté Windows : ni python, ni jq)
+cnode() { need_running; compose exec -T "$SVC" node --input-type=module -; }
+
+# ── Commandes ────────────────────────────────────────────────────────────────
+
+cmd_help() {
+  printf '\n\033[1;33m  ATELIER\033[0m — assistant IA 100 %% local, un seul container\n\n'
+  grep -hE '^[a-zA-Z_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $1, $2}'
+  printf '\n  Interface : \033[1m%s\033[0m   ·   API Ollama : http://localhost:%s\n\n' "$URL" "$OLLAMA_PORT"
+}
+
+cmd_init() {
+  if [ -f .env ]; then ok ".env existe déjà"; else cp .env.example .env && ok ".env créé"; fi
+}
+
+cmd_check-docker() {
+  command -v docker >/dev/null || die "docker introuvable : installe Docker Desktop (puis rouvre le terminal)."
+  docker info >/dev/null 2>&1 || die "Docker ne répond pas : lance Docker Desktop."
+  ok "Docker OK"
+}
+
+cmd_check-gpu() {
+  local name
+  name=$(docker run --rm --gpus all ubuntu:24.04 nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null) \
+    || die "Docker ne voit pas le GPU. Pilote NVIDIA Windows à jour + Docker Desktop backend WSL2."
+  ok "GPU visible par Docker : $name"
+}
+
+cmd_build()   { compose build; }
+cmd_rebuild() { compose build --no-cache && compose up -d; }
+cmd_up()      { compose up -d && ok "Démarré → $URL  (make logs pour suivre)"; }
+cmd_down()    { compose down; }
+cmd_restart() { compose up -d --force-recreate; }
+cmd_logs()    { compose logs -f --tail=150; }
+cmd_ps()      { compose ps; }
+
+cmd_install() {
+  cmd_init && cmd_check-docker && cmd_check-gpu && cmd_build && cmd_up || exit 1
+  wait_ready
+  cmd_pack "$@" && ok "Atelier prêt → $URL"
+}
+
+# Attend que l'interface réponde (premier démarrage : Ollama + Next.js)
+wait_ready() {
+  printf 'Attente du démarrage'
+  for _ in $(seq 1 90); do
+    if compose exec -T "$SVC" curl -fsS http://127.0.0.1:3000/api/health?light=1 >/dev/null 2>&1; then echo; return 0; fi
+    printf '.'; sleep 2
+  done
+  echo; die "L'interface ne répond pas (make logs)"
+}
+
+cmd_status() {
+  running || die "Le container ne tourne pas (make up, puis make logs)"
+  cnode <<'JS' || die "L'interface ne répond pas (make logs)"
+const d = await (await fetch("http://127.0.0.1:3000/api/health")).json();
+const g = d.gpu;
+const go = (mb) => (mb / 1024).toFixed(1);
+console.log("  GPU      :", g ? `${g.name} · ${go(g.vramUsedMb)}/${go(g.vramTotalMb)} Go` : "aucun");
+console.log("  Ollama   :", d.ollama ? "OK" : "KO");
+console.log("  Base     :", d.db ? "OK" : "KO");
+for (const m of d.loaded ?? []) console.log(`  Chargé   : ${m.name} · ${m.gpuPercent} % en VRAM`);
+for (const m of d.onCpu ?? []) console.log(`  ⚠ Sur CPU : ${m.name ?? m}`);
+if (d.warmup?.state === "missing") console.log(`  ⚠ Modèle par défaut absent : ${d.warmup.model} (make pack ou make pull MODEL=${d.warmup.model})`);
+console.log("  Web      :", d.web);
+JS
+}
+
+cmd_pack() {
+  need_running
+  local models=("$@"); [ ${#models[@]} -eq 0 ] && read -ra models <<<"$DEFAULT_PACK"
+  for m in "${models[@]}"; do
+    printf '\033[36m→ %s\033[0m\n' "$m"
+    compose exec -T "$SVC" ollama pull "$m" || die "Échec du téléchargement de $m"
+  done
+  cmd_warmup
+  ok "Modèles prêts"
+}
+
+cmd_pull() {
+  [ -n "${1:-}" ] || die "Précise MODEL=…  (ex. make pull MODEL=qwen3.5:9b)"
+  need_running; cexec ollama pull "$1"
+}
+
+cmd_rm-model() {
+  [ -n "${1:-}" ] || die "Précise MODEL=…"
+  need_running; cexec ollama rm "$1"
+}
+
+cmd_models() {
+  need_running
+  title "Installés";  compose exec -T "$SVC" ollama list
+  echo; printf '\033[1mEn mémoire\033[0m (colonne PROCESSOR : doit dire 100%% GPU)\n'
+  compose exec -T "$SVC" ollama ps
+}
+
+cmd_gpu()   { need_running; compose exec -T "$SVC" nvidia-smi; }
+cmd_shell() { need_running; cexec bash; }
+
+cmd_warmup() {
+  cnode <<'JS' || die "Préchargement impossible (make logs)"
+const r = await fetch("http://127.0.0.1:3000/api/models/warmup", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wait: true }),
+});
+const d = await r.json();
+console.log(`  ${d.model} : ${d.state}` + (d.gpuPercent != null ? ` · ${d.gpuPercent} % en VRAM` : ""));
+JS
+}
+
+cmd_open() {
+  if command -v explorer.exe >/dev/null; then explorer.exe "$URL" || true    # Git Bash et WSL
+  elif command -v xdg-open >/dev/null; then xdg-open "$URL"
+  else echo "$URL"; fi
+}
+
+cmd_db() {
+  need_running
+  cexec node -e "const D=require('/app/node_modules/better-sqlite3');const d=new D('/data/atelier.db',{readonly:true});const rl=require('readline').createInterface({input:process.stdin,output:process.stdout,prompt:'sqlite> '});rl.prompt();rl.on('line',l=>{try{const s=d.prepare(l);console.table(s.reader?s.all():s.run())}catch(e){console.error(e.message)}rl.prompt()})"
+}
+
+cmd_reindex() { need_running; curl -fsS -X POST "$URL/api/maintenance/reindex?all=1" && echo; }
+
+cmd_backup() {
+  need_running
+  local f; f="atelier_$(date +%Y%m%d_%H%M%S).db"
+  mkdir -p "$BACKUP_DIR"
+  compose exec -T "$SVC" node -e "require('/app/node_modules/better-sqlite3')('/data/atelier.db').backup('/data/$f').then(()=>{})" >/dev/null \
+    && docker cp "$SVC:/data/$f" "$BACKUP_DIR/$f" >/dev/null
+  local rc=$?
+  compose exec -T "$SVC" rm -f "/data/$f"
+  [ $rc -eq 0 ] || die "Sauvegarde échouée"
+  ok "Sauvegarde : $BACKUP_DIR/$f"
+}
+
+cmd_restore() {
+  local file=${1:-}
+  [ -n "$file" ] && [ -f "$file" ] || die "Fichier introuvable : FILE=$file"
+  warn "Remplace TOUTES les conversations, la mémoire et les projets."
+  read -rp "  Entrée pour confirmer, Ctrl+C pour annuler : " _
+  compose stop
+  # Le fichier passe par stdin : pas de montage d'un dossier Windows dans le container
+  docker run --rm -i -v atelier_atelier_data:/data alpine \
+    sh -c "rm -f /data/atelier.db-wal /data/atelier.db-shm && cat > /data/atelier.db" < "$file" \
+    || die "Restauration échouée (le container est arrêté : make up)"
+  compose up -d && ok "Restauré"
+}
+
+cmd_update() {
+  git pull --ff-only && compose build --pull && compose up -d && ok "À jour"
+}
+
+cmd_nuke() {
+  printf '\033[31m✗\033[0m Supprime la base et les modèles (des dizaines de Go à retélécharger).\n'
+  read -rp "  Tape 'oui' : " r
+  [ "$r" = oui ] || { echo "Annulé"; exit 1; }
+  compose down -v && ok "Tout est supprimé"
+}
+
+# ── Point d'entrée ───────────────────────────────────────────────────────────
+cmd=${1:-help}; shift || true
+declare -F "cmd_$cmd" >/dev/null || die "Commande inconnue : $cmd (make help)"
+"cmd_$cmd" "$@"

@@ -39,14 +39,16 @@ Aucun autre service n'est nécessaire, et c'est voulu : Ollama et l'interface so
 ## Prérequis
 
 - Windows 11 avec un **pilote NVIDIA à jour**.
-- **Docker Desktop** avec le backend WSL2 et l'intégration WSL activée pour ta distribution.
-- `make` dans WSL : `sudo apt install make`.
+- **Docker Desktop** avec le backend WSL2.
+- `make`, au choix :
+  - **Git Bash** (sans distro WSL) : `winget install ezwinports.make`, puis rouvrir Git Bash ;
+  - **WSL** : `sudo apt install make`, avec l'intégration WSL de Docker Desktop activée pour ta distribution.
 
 Pour vérifier que Docker voit le GPU : `make check-gpu`.
 
 ## Installation
 
-Depuis WSL, dans le dossier du projet :
+Depuis Git Bash ou WSL, dans le dossier du projet :
 
 ```bash
 make install
