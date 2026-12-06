@@ -5,7 +5,8 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
 - **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
 - **Réponses en fond** : changer de conversation, recharger ou fermer la page n'arrête pas une réponse ; en revenant, on la retrouve qui continue. Seul Stop l'arrête.
 - **File d'attente** : ce qu'on écrit pendant une réponse attend et part en un seul message à la fin ; Ctrl+Entrée arrête la réponse et repart avec tout.
-- **Modes de réponse** : Rapide · Polyvalent · Réfléchi · Code · Code+ · Web · Recherche approfondie. Chaque mode a son modèle et ses réglages.
+- **Modes de réponse** : Auto · Rapide · Polyvalent · Réfléchi · Code · Code+ · Web · Recherche approfondie. Chaque mode a son modèle et ses réglages.
+- **Mode Auto** (par défaut) : choisit le mode de chaque message (règles simples, sinon le modèle déjà chargé tranche). Il évite de changer de modèle sans raison (3 à 20 s de chargement) et ne redescend pas en gamme au milieu d'une conversation. La Recherche approfondie est seulement proposée. Le choix et sa raison s'affichent sur la réponse.
 - **Outils** à la disposition du modèle :
   - recherche web (SearXNG local, DuckDuckGo en repli) ;
   - lecture de pages ;
@@ -85,6 +86,7 @@ Vitesses mesurées sur la machine (contexte 32k, décembre 2026) :
 
 | Mode | Modèle | Taille | Où | Génération |
 |---|---|---|---|---|
+| Auto | *(choisit l'un des modes ci-dessous)* | — | — | — |
 | Rapide | `qwen3.5:4b` | 3,3 Go | 100 % GPU | ~119 jetons/s |
 | Polyvalent | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
 | Code | `qwen3.5:9b`, température 0,2 | 6,6 Go | 100 % GPU | ~73 jetons/s |
@@ -155,7 +157,7 @@ Les lecteurs virtuels (Google Drive) apparaissent vides dans Docker.
 
 - `Ctrl K` : rechercher dans l'historique
 - `Ctrl Maj O` : nouvelle conversation
-- `Ctrl 1…7` : changer de mode
+- `Ctrl 1…8` : changer de mode (`Ctrl 1` = Auto)
 - `Entrée` : envoyer · `Maj Entrée` : nouvelle ligne
 - Pendant une réponse : `Entrée` met le message en file (il partira à la fin, avec les autres) · `Ctrl Entrée` (ou `Entrée` sur un champ vide) arrête la réponse et repart avec tout
 - Glisser-déposer ou coller des fichiers texte/code : ils sont joints au message
