@@ -4,7 +4,7 @@ import { body, fail, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-const presetList = () => PRESETS.map(({ id, label, gpu, examples }) => ({ id, label, gpu, examples }));
+const presetList = () => PRESETS.map(({ id, label, labelEn, gpu, examples }) => ({ id, label, labelEn, gpu, examples }));
 
 /** GET → profil matériel (#18) + liste des presets (pour le sélecteur des réglages). */
 export async function GET() {

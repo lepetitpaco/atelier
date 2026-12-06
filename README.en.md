@@ -4,7 +4,7 @@
 
 Atelier is a **100 % local AI assistant** with its own web interface. It runs in **one Docker container** on Windows, Linux or macOS: on an NVIDIA graphics card, on the chip of an Apple Silicon Mac, or even without a graphics card (smaller models, slower answers). Nothing leaves your machine, except the web searches you ask for.
 
-What it does: chat with several answer modes (Auto, Quick, Versatile, Thinking, Code, Code+, Web, Deep research), long-term memory, projects, read-only access to folders you link, web search through a private SearXNG, and a built-in model manager.
+What it does: chat with several answer modes (Auto, Quick, All-round, Reasoning, Code, Code+, Web, Deep research), long-term memory, projects, read-only access to folders you link, web search through a private SearXNG, and a built-in model manager.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ make setup
 
 It detects your system, graphics card, its memory and your RAM, fills in `.env` (only empty values: anything you set yourself is kept), builds the image, starts Atelier and opens **http://localhost:3333**.
 
-Everything else happens in the interface. On first launch, Atelier shows **your machine** and the models that suit it, with one button to download them all. In ⚙ Models you can pick another machine preset, other models, and the **language** (English or French).
+Everything else happens in the interface. On first launch, Atelier shows **your machine** and the models that suit it, with one button to download them all. The **Settings** page (`/settings`) gathers your machine, the model used by each mode, the model library and the **language** (English or French). The GPU chip at the top right opens a quick glance (graphics memory, loaded models, downloads) with a link to that page.
 
 ## Which models for which machine
 

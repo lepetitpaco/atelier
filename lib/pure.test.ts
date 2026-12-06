@@ -9,12 +9,12 @@ import { cleanTitle, parseFacts } from "./background";
 import { parseToolArgs } from "./tools";
 import { decodeDdgHref, isDdgChallenge, isPrivateAddress, parseDdgHtml, parseDdgLite } from "./web";
 import { withTaskPrefix } from "./embeddings";
-import { fitsInVram, kvCacheGb, CATALOG, DEFAULT_MODES } from "./catalog";
+import { fitsInVram, kvCacheGb, AUTO_MODE, CATALOG, DEFAULT_MODES } from "./catalog";
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { DICT, langFromNavigator, translate } from "./i18n";
-import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
+import { asLang, DICT, isTransientStatus, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
+import { cardsFor, chooseProfile, fitFor, presetFor, PRESETS, NEEDS, rolesByModel } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
@@ -184,6 +184,10 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(dateBucket("2026-12-02T08:00:00", now), "7 derniers jours");
   assert.equal(formatBytes(2900), "3 Ko");
   assert.equal(formatBytes(6.6e9), "6.6 Go");
+  assert.equal(dateBucket("2026-12-05T08:00:00", now, "en"), "Yesterday");
+  assert.equal(dateBucket("2026-12-02T08:00:00", now, "en"), "Last 7 days");
+  assert.equal(formatBytes(2900, "en"), "3 KB");
+  assert.equal(formatBytes(6.6e9, "en"), "6.6 GB");
 });
 
 test("export : markdown et nom de fichier", () => {
@@ -371,7 +375,7 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   // Même carte, WSL laissé à 16 Go : pas de qwen4, et on le dit
   const lowRam = nv(12, 16);
   assert.equal(lowRam.deep, undefined);
-  assert.ok(lowRam.notes.some((n) => /wslconfig/.test(n)));
+  assert.ok(lowRam.notes.some((n) => n.key === "noDeep"));
 
   // 8 Go : 9B avec contexte réduit
   const eight = nv(8, 32);
@@ -418,7 +422,7 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   // Sans GPU : petit modèle, et on prévient
   const cpu = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 32 });
   assert.equal(cpu.daily, "qwen3.5:4b");
-  assert.ok(cpu.notes.some((n) => /CPU/.test(n)));
+  assert.ok(cpu.notes.some((n) => n.key === "cpu"));
 
   // Chaque modèle choisi existe dans le catalogue, et chaque palier affiche ses cartes
   for (const p of [me, eight, big, sixteen, tiny, mac(16), mac(24), mac(36), mac(64), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
@@ -444,4 +448,79 @@ test("i18n : mêmes clés en français et en anglais, variables remplacées", ()
   assert.equal(langFromNavigator("fr-FR"), "fr");
   assert.equal(langFromNavigator("en-US"), "en");
   assert.equal(langFromNavigator(undefined), "en");
+});
+
+test("fitFor : étiquette tient / déborde / lent / trop gros", () => {
+  const me = { gpu: "nvidia" as const, vramGb: 12, ramGb: 40 };
+  assert.equal(fitFor(me, "qwen3.5:9b"), "whole");
+  assert.equal(fitFor(me, "gemma4:26b-a4b-it-qat"), "spill"); // MoE en VRAM + RAM
+  assert.equal(fitFor(me, "qwen3.8:27b"), "slow"); // dense qui déborde
+  assert.equal(fitFor({ ...me, ramGb: 16 }, "qwen4:35b-a3b"), "too-big");
+  const mac16 = { gpu: "apple" as const, vramGb: 16, ramGb: 16 };
+  assert.equal(fitFor(mac16, "qwen3.5:9b"), "whole");
+  assert.equal(fitFor(mac16, "gpt-oss:20b"), "too-big"); // Mac : pas de débordement
+  assert.equal(fitFor({ gpu: "none", vramGb: 0, ramGb: 8 }, "qwen3.5:2b"), "whole");
+  assert.equal(fitFor(me, "inconnu:7b"), undefined);
+  assert.equal(fitFor(me, "inconnu:7b", 4.7), "whole"); // estimation par la taille du fichier
+  // Le profil choisi est cohérent : ses modèles ne sont jamais « trop gros »
+  for (const hw of [me, mac16, { gpu: "none" as const, vramGb: 0, ramGb: 32 }]) {
+    const p = chooseProfile(hw);
+    for (const id of p.pack.filter((m) => m !== "embeddinggemma")) assert.notEqual(fitFor(hw, id), "too-big", `${id} sur ${hw.gpu}`);
+  }
+});
+
+test("i18n : chaque mode et chaque modèle du catalogue a sa traduction anglaise", () => {
+  for (const m of [AUTO_MODE, ...DEFAULT_MODES]) {
+    assert.ok(m.labelEn.trim() && m.hintEn.trim(), `mode ${m.id} sans anglais`);
+    assert.equal(modeLabel(m, "en"), m.labelEn);
+    assert.equal(modeLabel(m, "fr"), m.label);
+    assert.equal(modeHint(m, "en"), m.hintEn);
+  }
+  for (const c of CATALOG) {
+    assert.ok(c.blurbEn.trim(), `modèle ${c.id} sans anglais`);
+    assert.notEqual(c.blurbEn, c.blurb, `modèle ${c.id} : texte anglais identique au français`);
+    assert.equal(modelBlurb(c, "en"), c.blurbEn);
+    assert.equal(modelBlurb(c, "fr"), c.blurb);
+  }
+  // Ancien objet sans champ anglais (ex. réponse d'un serveur pas à jour) : repli sur le français
+  assert.equal(modeLabel({ label: "Rapide" }, "en"), "Rapide");
+});
+
+test("i18n : statuts passagers reconnus dans les deux langues, langue de la requête", () => {
+  for (const lang of ["fr", "en"] as const) {
+    assert.ok(isTransientStatus(translate(lang, "status.compacting")));
+    assert.ok(isTransientStatus(translate(lang, "status.loading", { model: "qwen3.5:9b" })));
+    assert.ok(isTransientStatus(translate(lang, "status.auto", { mode: "Code", reason: "x" })));
+    assert.ok(!isTransientStatus(translate(lang, "status.cutOff")));
+  }
+  assert.ok(!isTransientStatus(null));
+  assert.equal(asLang("en"), "en");
+  assert.equal(asLang("de"), "fr");
+  assert.equal(asLang(undefined), "fr");
+});
+
+test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {
+  for (const k of Object.keys(DICT.fr)) {
+    if (k.endsWith(".one")) assert.ok(k.replace(/\.one$/, ".other") in DICT.fr, `${k} sans .other`);
+  }
+  assert.equal(translatePlural("fr", "common.files", 0), "0 fichier");
+  assert.equal(translatePlural("fr", "common.files", 1), "1 fichier");
+  assert.equal(translatePlural("fr", "common.files", 3), "3 fichiers");
+  assert.equal(translatePlural("en", "common.files", 0), "0 files");
+  assert.equal(translatePlural("en", "common.files", 1), "1 file");
+  assert.equal(translatePlural("en", "thread.memories", 2), "2 memories");
+});
+
+test("rolesByModel : un modèle qui sert plusieurs rôles n'apparaît qu'une fois", () => {
+  const me = chooseProfile({ gpu: "nvidia", vramGb: 12, ramGb: 40 });
+  assert.deepEqual(rolesByModel(me).map((r) => r.roles.length), [1, 1, 1, 1]); // 4 modèles distincts
+  const mac16 = chooseProfile({ gpu: "apple", vramGb: 16, ramGb: 16 });
+  assert.deepEqual(rolesByModel(mac16), [
+    { id: "qwen3.5:9b", roles: ["daily"] },
+    { id: "gemma4:12b-it-qat", roles: ["reasoner", "coder", "deep"] },
+  ]);
+  const tiny = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 4 });
+  assert.deepEqual(rolesByModel(tiny), [{ id: "qwen3.5:0.8b", roles: ["daily", "reasoner", "coder", "deep"] }]);
+  // Chaque preset a son nom anglais, sans « Go »
+  for (const p of PRESETS) assert.ok(p.labelEn && !/ Go\b|Sans/.test(p.labelEn), p.id);
 });

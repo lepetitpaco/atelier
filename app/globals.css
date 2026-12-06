@@ -2043,7 +2043,7 @@ button.conv-row {
 }
 .catalog {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 10px;
 }
 .model-card {
@@ -2180,4 +2180,217 @@ button.conv-row {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ── Page Réglages (#24) : onglets à gauche, contenu qui défile ; onglets en haut sous 760 px ── */
+.settings {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  min-height: 56px;
+}
+.settings-head h1 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.settings-head .spacer {
+  flex: 1;
+}
+.settings-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+}
+.settings-lang select {
+  min-height: 36px;
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 220px;
+  flex-shrink: 0;
+  padding: 18px 12px;
+  border-right: 1px solid var(--border);
+}
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  clip-path: var(--clip-sm);
+}
+.settings-tab:hover {
+  color: var(--fg);
+  background: var(--raised);
+}
+.settings-tab.active {
+  color: var(--amber-ink);
+  border-color: rgba(var(--amber-rgb), 0.45);
+  background: rgba(var(--amber-rgb), 0.08);
+}
+.settings-tab:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.settings-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 18px clamp(14px, 3vw, 36px) 48px;
+}
+.settings-main > * {
+  max-width: 1100px;
+}
+.settings-intro {
+  margin: 0 0 14px;
+}
+.machine-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0;
+}
+.machine-warn svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.roles li b {
+  font-weight: 600;
+}
+.model-roles {
+  color: var(--amber-ink);
+}
+.model-card.dim {
+  opacity: 0.72;
+}
+.model-card.dim:hover,
+.model-card.dim:focus-within {
+  opacity: 1;
+}
+.others > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+}
+.others > summary::-webkit-details-marker {
+  display: none;
+}
+.others > summary::before {
+  content: "▸";
+  margin-right: 6px;
+  color: var(--fg-muted);
+}
+.others[open] > summary::before {
+  content: "▾";
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.filter {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-bright);
+  background: var(--bg-2);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.filter.active {
+  color: var(--amber-ink);
+  border-color: rgba(var(--amber-rgb), 0.55);
+}
+.panel-machine-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .settings-head {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .settings-body {
+    flex-direction: column;
+  }
+  .settings-tabs {
+    flex-direction: row;
+    width: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .settings-tab {
+    flex-shrink: 0;
+    padding: 0 12px;
+  }
+  .settings-main {
+    padding: 14px 12px 40px;
+  }
+}
+@media (pointer: coarse) {
+  .filter,
+  .settings-lang select {
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  /* La langue reste dans l'onglet Général ; les onglets sans icône tiennent sur 320 px */
+  .settings-lang {
+    display: none;
+  }
+  .settings-tab svg {
+    display: none;
+  }
+  .settings-tab {
+    padding: 0 10px;
+  }
+}
+
+.others .show-more {
+  margin-top: 12px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
 }

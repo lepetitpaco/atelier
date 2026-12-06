@@ -18,6 +18,8 @@ export type CatalogModel = {
   context: string;
   caps: Capability[];
   blurb: string;
+  /** Le même texte en anglais (#23), affiché quand l'interface est en anglais. */
+  blurbEn: string;
   /** Mis en avant dans le gestionnaire (installé par « tout le pack recommandé »). */
   recommended?: boolean;
 };
@@ -32,6 +34,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision", "code"],
     blurb: "Le meilleur rapport qualité/vitesse sur 12 Go : code, web, outils, réflexion activable. Modèle par défaut.",
+    blurbEn: "The best quality/speed balance on 12 GB: code, web, tools, optional thinking. Default model.",
     recommended: true,
   },
   {
@@ -43,6 +46,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision"],
     blurb: "Le plus léger : modèle du quotidien des cartes de 6 Go et des machines sans GPU. Sait appeler les outils.",
+    blurbEn: "The lightest: everyday model for 6 GB cards and machines without a GPU. Can use tools.",
   },
   {
     id: "embeddinggemma",
@@ -53,6 +57,7 @@ export const CATALOG: CatalogModel[] = [
     context: "2k",
     caps: ["embed"],
     blurb: "Embeddings pour la mémoire et la recherche sémantique dans l'historique. Indispensable, minuscule.",
+    blurbEn: "Embeddings for memory and for searching your history by meaning. Essential, tiny.",
     recommended: true,
   },
   {
@@ -64,6 +69,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "code"],
     blurb: "Spécialiste code, bien plus fort que les 9B. MoE : seuls 3B travaillent par jeton, donc rapide malgré la taille (~48 jetons/s mesurés). Mode Code+.",
+    blurbEn: "Code specialist, much stronger than the 9B models. MoE: only 3B work per token, so it's fast despite its size (~48 tokens/s measured). Code+ mode.",
     recommended: true,
   },
   {
@@ -75,6 +81,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision"],
     blurb: "Raisonnement et synthèse de haut niveau. MoE : presque aussi rapide qu'un 12B (~49 jetons/s mesurés) pour un modèle bien plus gros. Mode Réfléchi.",
+    blurbEn: "High-level reasoning and synthesis. MoE: almost as fast as a 12B (~49 tokens/s measured) for a much bigger model. Reasoning mode.",
     recommended: true,
   },
   {
@@ -86,6 +93,7 @@ export const CATALOG: CatalogModel[] = [
     context: "1M",
     caps: ["tools", "thinking", "vision", "code"],
     blurb: "Le plus fort de la liste (sorti en décembre 2026). Surtout en RAM, donc plus lent (~23 jetons/s mesurés) : Docker/WSL doit disposer d'au moins 40 Go (.wslconfig). Mode Recherche approfondie.",
+    blurbEn: "The strongest on the list (released December 2026). Mostly in RAM, so slower (~23 tokens/s measured): Docker/WSL needs at least 40 GB (.wslconfig). Deep research mode.",
     recommended: true,
   },
   {
@@ -97,6 +105,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision"],
     blurb: "Très léger : pour les machines sans carte graphique ou avec peu de mémoire. Questions simples, résumés.",
+    blurbEn: "Very light: for machines without a graphics card or with little memory. Simple questions, summaries.",
   },
   {
     id: "qwen3.5:0.8b",
@@ -107,6 +116,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "vision"],
     blurb: "Le plus petit : dernier recours quand rien d'autre ne tient. Réponses simples uniquement.",
+    blurbEn: "The smallest: last resort when nothing else fits. Simple answers only.",
   },
   {
     id: "gemma4:12b-it-qat",
@@ -117,6 +127,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision"],
     blurb: "Modèle du quotidien des cartes de 16 Go : plus solide que le 9B, tient entier en mémoire graphique.",
+    blurbEn: "Everyday model for 16 GB cards: sturdier than the 9B, fits entirely in graphics memory.",
   },
   {
     id: "gpt-oss:20b",
@@ -127,6 +138,7 @@ export const CATALOG: CatalogModel[] = [
     context: "128k",
     caps: ["tools", "thinking", "code"],
     blurb: "Raisonnement et outils, rapide pour sa taille. Pour réfléchir sur les cartes de 16 Go et les Mac de 24 Go.",
+    blurbEn: "Reasoning and tools, fast for its size. For thinking on 16 GB cards and 24 GB Macs.",
   },
   {
     id: "devstral-small-2:24b",
@@ -137,6 +149,7 @@ export const CATALOG: CatalogModel[] = [
     context: "384k",
     caps: ["tools", "vision", "code"],
     blurb: "Spécialiste des projets de code : explorer, modifier plusieurs fichiers. Pour coder sur les Mac de 24-32 Go.",
+    blurbEn: "Specialist for code projects: exploring, editing several files. For coding on 24-32 GB Macs.",
   },
   {
     id: "qwen3.8:27b",
@@ -147,6 +160,7 @@ export const CATALOG: CatalogModel[] = [
     context: "256k",
     caps: ["tools", "thinking", "vision", "code"],
     blurb: "Très bon en raisonnement, code et tâches longues. Pour réfléchir sur les cartes de 24 Go et plus, et les Mac de 48 Go et plus.",
+    blurbEn: "Very good at reasoning, code and long tasks. For thinking on 24 GB cards and up, and 48 GB Macs and up.",
   },
 ];
 
@@ -158,6 +172,9 @@ export type Mode = {
   id: ModeId;
   label: string;
   hint: string;
+  /** Nom et description en anglais (#23) : affichage seulement, l'id et les consignes restent. */
+  labelEn: string;
+  hintEn: string;
   icon: "wand" | "zap" | "sparkles" | "brain" | "code" | "cpu" | "globe" | "telescope";
   model: string;
   think: boolean;
@@ -177,6 +194,8 @@ export const AUTO_MODE: Mode = {
   id: "auto",
   label: "Auto",
   hint: "Choisit le mode selon le message",
+  labelEn: "Auto",
+  hintEn: "Picks the mode based on the message",
   icon: "wand",
   model: "auto",
   think: false,
@@ -190,6 +209,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "rapide",
     label: "Rapide",
     hint: "Réponse courte et directe",
+    labelEn: "Quick",
+    hintEn: "Short, direct answer",
     icon: "zap",
     model: "qwen3.5:9b",
     think: false,
@@ -202,6 +223,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "polyvalent",
     label: "Polyvalent",
     hint: "Le bon équilibre pour tout",
+    labelEn: "All-round",
+    hintEn: "The right balance for everything",
     icon: "sparkles",
     model: "qwen3.5:9b",
     think: false,
@@ -213,6 +236,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "reflechi",
     label: "Réfléchi",
     hint: "Gros modèle qui raisonne, GPU + RAM",
+    labelEn: "Reasoning",
+    hintEn: "Big model that reasons, GPU + RAM",
     icon: "brain",
     model: "gemma4:26b-a4b-it-qat",
     think: true,
@@ -225,6 +250,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "code",
     label: "Code",
     hint: "Code rapide, tout en VRAM",
+    labelEn: "Code",
+    hintEn: "Fast code, all in VRAM",
     icon: "code",
     model: "qwen3.5:9b",
     think: false,
@@ -238,6 +265,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "code_plus",
     label: "Code+",
     hint: "Gros modèle code, GPU + RAM",
+    labelEn: "Code+",
+    hintEn: "Big code model, GPU + RAM",
     icon: "cpu",
     model: "qwen3.6:35b-a3b-coding",
     think: false,
@@ -251,6 +280,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "web",
     label: "Web",
     hint: "Cherche avant de répondre",
+    labelEn: "Web",
+    hintEn: "Searches before answering",
     icon: "globe",
     model: "qwen3.5:9b",
     think: false,
@@ -264,6 +295,8 @@ export const DEFAULT_MODES: Mode[] = [
     id: "deep",
     label: "Recherche approfondie",
     hint: "Plan, dizaines de sources, rapport (le plus fort, plus lent)",
+    labelEn: "Deep research",
+    hintEn: "Plan, dozens of sources, report (strongest, slower)",
     icon: "telescope",
     model: "qwen4:35b-a3b",
     think: true,
