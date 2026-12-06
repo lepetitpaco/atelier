@@ -3,6 +3,8 @@
 Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans **un seul container Docker** sur Windows, avec le GPU NVIDIA.
 
 - **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
+- **Réponses en fond** : changer de conversation, recharger ou fermer la page n'arrête pas une réponse ; en revenant, on la retrouve qui continue. Seul Stop l'arrête.
+- **File d'attente** : ce qu'on écrit pendant une réponse attend et part en un seul message à la fin ; Ctrl+Entrée arrête la réponse et repart avec tout.
 - **Modes de réponse** : Rapide · Polyvalent · Réfléchi · Code · Code+ · Web · Recherche approfondie. Chaque mode a son modèle et ses réglages.
 - **Outils** à la disposition du modèle :
   - recherche web (SearXNG local, DuckDuckGo en repli) ;
@@ -155,6 +157,7 @@ Les lecteurs virtuels (Google Drive) apparaissent vides dans Docker.
 - `Ctrl Maj O` : nouvelle conversation
 - `Ctrl 1…7` : changer de mode
 - `Entrée` : envoyer · `Maj Entrée` : nouvelle ligne
+- Pendant une réponse : `Entrée` met le message en file (il partira à la fin, avec les autres) · `Ctrl Entrée` (ou `Entrée` sur un champ vide) arrête la réponse et repart avec tout
 - Glisser-déposer ou coller des fichiers texte/code : ils sont joints au message
 
 ## Utiliser les modèles depuis ton éditeur
