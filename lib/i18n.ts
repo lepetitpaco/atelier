@@ -274,6 +274,26 @@ const fr = {
   "project.delete": "Supprimer le projet",
   "project.deleteConfirm": "Confirmer : supprimer le projet",
   "project.deleteNote": "Les conversations sont gardées (hors projet).",
+
+  "server.convNotFound": "Conversation introuvable",
+  "server.regenNotFound": "Message à régénérer introuvable",
+  "server.emptyMessage": "Message vide",
+  "server.tooShort": "Conversation trop courte pour être compactée.",
+  "status.auto": "Auto → {mode} · {reason}",
+  "status.compacting": "Compactage de la conversation…",
+  "status.loading": "Chargement de {model} en mémoire…",
+  "status.scout": "Éclaireur ({model}) : repérage avant {mode}…",
+  "status.scoutNotes.one": "Éclaireur : prise de notes sur {n} lecture…",
+  "status.scoutNotes.other": "Éclaireur : prise de notes sur {n} lectures…",
+  "status.deepen": "{mode} approfondit à partir des notes",
+  "status.deepenLoading": "{mode} approfondit à partir des notes (chargement de {model}…)",
+  "status.notes": "Prise de notes sur {n} lectures pour libérer le contexte…",
+  "status.cutOff": "⚠ Réponse coupée : le contexte est plein. Compacte la conversation ou demande la suite.",
+  "error.modelMissing": "Le modèle « {model} » n'est pas installé. Ouvre « Modèles » pour le télécharger.",
+  "error.noTools": "« {model} » ne sait pas appeler d'outils. Choisis un modèle avec la capacité « outils ».",
+  "error.noThinking": "« {model} » n'a pas de mode réflexion : choisis un autre mode ou un autre modèle.",
+  "error.ollamaDown": "Ollama ne répond pas (make logs).",
+  "error.vram": "Mémoire GPU insuffisante pour « {model} » : choisis un modèle plus petit ou baisse CONTEXT_TOKENS.",
 };
 
 export type Key = keyof typeof fr;
@@ -546,6 +566,26 @@ const en: Record<Key, string> = {
   "project.delete": "Delete the project",
   "project.deleteConfirm": "Confirm: delete the project",
   "project.deleteNote": "Conversations are kept (moved out of the project).",
+
+  "server.convNotFound": "Conversation not found",
+  "server.regenNotFound": "Message to regenerate not found",
+  "server.emptyMessage": "Empty message",
+  "server.tooShort": "This conversation is too short to compact.",
+  "status.auto": "Auto → {mode} · {reason}",
+  "status.compacting": "Compacting the conversation…",
+  "status.loading": "Loading {model} into memory…",
+  "status.scout": "Scout ({model}): exploring before {mode}…",
+  "status.scoutNotes.one": "Scout: taking notes on {n} reading…",
+  "status.scoutNotes.other": "Scout: taking notes on {n} readings…",
+  "status.deepen": "{mode} digs deeper from the notes",
+  "status.deepenLoading": "{mode} digs deeper from the notes (loading {model}…)",
+  "status.notes": "Taking notes on {n} readings to free up context…",
+  "status.cutOff": "⚠ Answer cut off: the context is full. Compact the conversation or ask for the rest.",
+  "error.modelMissing": "The model “{model}” isn't installed. Open “Models” to download it.",
+  "error.noTools": "“{model}” can't use tools. Pick a model with the “tools” capability.",
+  "error.noThinking": "“{model}” has no thinking mode: pick another mode or another model.",
+  "error.ollamaDown": "Ollama isn't responding (make logs).",
+  "error.vram": "Not enough GPU memory for “{model}”: pick a smaller model or lower CONTEXT_TOKENS.",
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { fr, en };
@@ -576,6 +616,17 @@ export function translatePlural(lang: Lang, base: PluralKey, n: number, vars: Re
   const one = lang === "fr" ? Math.abs(n) < 2 : n === 1;
   return translate(lang, `${base}.${one ? "one" : "other"}` as Key, { n, ...vars });
 }
+
+/**
+ * Statuts passagers envoyés par le serveur (compactage, chargement, choix d'Auto) : effacés dès que la
+ * réponse arrive. Reconnus par leur début, dans les deux langues. Pur, testé.
+ */
+const TRANSIENT: Key[] = ["status.compacting", "status.loading", "status.auto"];
+export const isTransientStatus = (s: string | null | undefined): boolean =>
+  !!s && (Object.keys(DICT) as Lang[]).some((l) => TRANSIENT.some((k) => s.startsWith(DICT[l][k].split("{")[0])));
+
+/** Langue envoyée par le navigateur, ramenée à fr / en (français par défaut, comme les consignes). */
+export const asLang = (v: unknown): Lang => (v === "en" ? "en" : "fr");
 
 /** Locale pour les dates et les nombres. */
 export const LOCALE: Record<Lang, string> = { fr: "fr-FR", en: "en-US" };

@@ -25,6 +25,7 @@ import { ModelsPanel } from "./ModelsPanel";
 import { ProjectPanel } from "./ProjectPanel";
 import { ContextGauge } from "./ContextGauge";
 import { useT } from "./I18n";
+import { isTransientStatus } from "@/lib/i18n";
 
 type PanelId = "memory" | "models" | "project" | null;
 
@@ -70,7 +71,7 @@ function applyEvent(parts: Part[], e: StreamEvent): Part[] {
 }
 
 export function Atelier() {
-  const { t, tp } = useT();
+  const { t, tp, lang } = useT();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -285,7 +286,7 @@ export function Atelier() {
       let convId = activeRef.current;
       try {
         await streamChat(
-          { ...req, conversationId: convId ?? undefined, projectId: convId ? undefined : projectId, mode: mode.id, web: mode.web === "force" ? true : web },
+          { ...req, conversationId: convId ?? undefined, projectId: convId ? undefined : projectId, mode: mode.id, web: mode.web === "force" ? true : web, lang },
           (e) => {
             if (e.type === "start") {
               if (e.userMessageId) lastUserRef.current = { id: e.userMessageId, content: req.content };
@@ -304,7 +305,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
+              setStatus((s) => (isTransientStatus(s) ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -327,7 +328,7 @@ export function Atelier() {
         setTimeout(refreshModels, 1000);
       }
     },
-    [mode, web, projectId, refreshList, refreshProjects, refreshModels, loadConversation, tp],
+    [mode, web, projectId, refreshList, refreshProjects, refreshModels, loadConversation, tp, lang],
   );
 
   const stop = useCallback(() => {
@@ -363,7 +364,7 @@ export function Atelier() {
             else if (e.type === "done") {
               if (e.context) setContext(e.context);
             } else if (e.type !== "step" && e.type !== "compacted") {
-              setStatus((s) => (s?.startsWith("Compactage") || s?.startsWith("Chargement") || s?.startsWith("Auto →") ? null : s));
+              setStatus((s) => (isTransientStatus(s) ? null : s));
               setLive((p) => applyEvent(p ?? [], e));
             }
           },
@@ -449,14 +450,14 @@ export function Atelier() {
   const compact = useCallback(async (): Promise<string | null> => {
     if (!activeRef.current) return null;
     try {
-      const r = await api.compact(activeRef.current);
+      const r = await api.compact(activeRef.current, lang);
       await loadConversation(activeRef.current);
       setContext(r.context);
       return r.compacted ? tp("app.compactDone", r.compacted) : (r.message ?? null);
     } catch (e) {
       return (e as Error).message;
     }
-  }, [loadConversation, tp]);
+  }, [loadConversation, tp, lang]);
 
   const selectProject = (id: string | null) => {
     setProjectId(id);

@@ -13,7 +13,7 @@ import { fitsInVram, kvCacheGb, AUTO_MODE, CATALOG, DEFAULT_MODES } from "./cata
 import { parseNvidiaSmi, sameModel } from "./ollama";
 import { dateBucket, formatBytes, groupTurns, type MessageRow } from "./client";
 import { conversationToMarkdown, exportFileName } from "./export";
-import { DICT, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
+import { asLang, DICT, isTransientStatus, langFromNavigator, modeHint, modeLabel, modelBlurb, translate, translatePlural } from "./i18n";
 import { cardsFor, chooseProfile, presetFor, PRESETS, NEEDS } from "./profiles";
 import { memoBlock, parseNotes, pickNotable, sourceOf } from "./workmem";
 import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
@@ -455,6 +455,19 @@ test("i18n : chaque mode et chaque modèle du catalogue a sa traduction anglaise
   }
   // Ancien objet sans champ anglais (ex. réponse d'un serveur pas à jour) : repli sur le français
   assert.equal(modeLabel({ label: "Rapide" }, "en"), "Rapide");
+});
+
+test("i18n : statuts passagers reconnus dans les deux langues, langue de la requête", () => {
+  for (const lang of ["fr", "en"] as const) {
+    assert.ok(isTransientStatus(translate(lang, "status.compacting")));
+    assert.ok(isTransientStatus(translate(lang, "status.loading", { model: "qwen3.5:9b" })));
+    assert.ok(isTransientStatus(translate(lang, "status.auto", { mode: "Code", reason: "x" })));
+    assert.ok(!isTransientStatus(translate(lang, "status.cutOff")));
+  }
+  assert.ok(!isTransientStatus(null));
+  assert.equal(asLang("en"), "en");
+  assert.equal(asLang("de"), "fr");
+  assert.equal(asLang(undefined), "fr");
 });
 
 test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {

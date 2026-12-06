@@ -104,8 +104,8 @@ export const api = {
   patchConversation: (id: string, patch: { title?: string; pinned?: boolean; projectId?: string | null; mode?: string }) =>
     fetch(`/api/conversations/${id}`, send("PATCH", patch)).then((r) => json<{ conversation: Conversation }>(r)),
   deleteConversation: (id: string) => fetch(`/api/conversations/${id}`, send("DELETE")).then((r) => json<{ ok: true }>(r)),
-  compact: (id: string) =>
-    fetch(`/api/conversations/${id}/compact`, send("POST")).then((r) => json<{ compacted: number; context: ContextInfo; message?: string }>(r)),
+  compact: (id: string, lang: Lang = "fr") =>
+    fetch(`/api/conversations/${id}/compact`, send("POST", { lang })).then((r) => json<{ compacted: number; context: ContextInfo; message?: string }>(r)),
   search: (q: string) => fetch(`/api/search?q=${encodeURIComponent(q)}`).then((r) => json<{ hits: HistoryHit[] }>(r)),
   health: () => fetch("/api/health").then((r) => r.json() as Promise<Health>),
   models: () => fetch("/api/models").then((r) => json<ModelsInfo>(r)),
