@@ -5,7 +5,7 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
 - **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
 - **Modes de réponse** : Rapide · Polyvalent · Réfléchi · Code · Code+ · Web · Recherche approfondie. Chaque mode a son modèle et ses réglages.
 - **Outils** à la disposition du modèle :
-  - recherche web (DuckDuckGo, ou ton SearXNG) ;
+  - recherche web (SearXNG local, DuckDuckGo en repli) ;
   - lecture de pages ;
   - recherche dans l'historique ;
   - mémoire.
@@ -31,11 +31,17 @@ Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans *
 │                            (conversations, messages,  │
 │                             mémoire, projets, fichiers,│
 │                             embeddings, réglages)     │
-└───────────────────────────────────────────────────────┘
+└───────────────────────┬───────────────────────────────┘
    volumes : atelier_data (/data) · atelier_models (/root/.ollama)
+                           │ recherche web (réseau interne)
+┌──── container « atelier-searxng » ────┐
+│  SearXNG :8080 (aucun port publié)    │  → Google, Bing, Brave, Startpage…
+└───────────────────────────────────────┘
 ```
 
-Aucun autre service n'est nécessaire, et c'est voulu : Ollama et l'interface sont lancés par `docker/entrypoint.sh`. Si l'un des deux s'arrête, le container s'arrête et Docker le relance.
+Ollama et l'interface sont lancés par `docker/entrypoint.sh`. Si l'un des deux s'arrête, le container s'arrête et Docker le relance.
+
+SearXNG est le seul service en plus, et seulement pour la recherche web : seul, DuckDuckGo bloque les recherches automatiques dès la deuxième (mesuré : 1 recherche sur 20 réussie, contre 20 sur 20 via SearXNG). Il n'est joignable que par Atelier. Sa clé secrète est générée dans `.env` par `make init` ou `make up`. Wikipédia et Wikidata y sont désactivés tant que `general.contact_url` n'est pas renseigné dans `docker/searxng/settings.yml` (Wikimedia l'exige).
 
 ## Prérequis
 
@@ -115,7 +121,8 @@ Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la
 | `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU |
 | `WARMUP_MODEL` | *(mode Polyvalent)* | Modèle préchargé au démarrage |
 | `EMBED_MODEL` | `embeddinggemma` | Modèle d'embeddings |
-| `SEARXNG_URL` | *(vide)* | Ton SearXNG ; vide = DuckDuckGo |
+| `SEARXNG_URL` | *(vide)* | Vide = le SearXNG du compose ; sinon l'URL d'un autre SearXNG (format json activé). DuckDuckGo reste le repli |
+| `SEARXNG_SECRET` | *(générée)* | Clé du SearXNG du compose, créée par `make init` / `make up` |
 | `CONTEXT_TOKENS` | `32768` | Fenêtre de contexte envoyée au modèle |
 | `AUTO_COMPACT_PERCENT` | `75` | Seuil de compactage automatique |
 | `OLLAMA_KEEP_ALIVE` | `60m` | Durée pendant laquelle un modèle reste en VRAM |

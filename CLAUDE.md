@@ -1,6 +1,6 @@
 # CLAUDE.md — repères pour les agents
 
-- **Un seul container** (Ollama + Next.js + SQLite), c'est voulu : ne pas ajouter de service (Postgres, Redis, SearXNG…) au compose.
+- **Un container principal** (Ollama + Next.js + SQLite), c'est voulu : ne pas ajouter de service (Postgres, Redis…) au compose. **Seule exception : SearXNG** (`atelier-searxng`, sans port publié), décidée avec l'utilisateur le 6 décembre 2026 : seul, DuckDuckGo bloque les recherches automatiques dès la 2e (1/20 recherches réussies, contre 20/20 via SearXNG). Réglages : `docker/searxng/settings.yml` ; clé `SEARXNG_SECRET` générée dans `.env` par le script, jamais affichée.
 - **GPU obligatoire** : `docker/entrypoint.sh` refuse de démarrer sans GPU NVIDIA (`ATELIER_REQUIRE_GPU`). Ne jamais faire retomber silencieusement sur le CPU.
 - **Toute donnée persistante va dans SQLite** (`lib/db.ts`, migrations en tableau `MIGRATIONS` + `PRAGMA user_version` : ajouter une entrée, ne jamais modifier une migration existante). La mémoire et le contexte ne dépendent jamais du modèle.
 - Vecteurs en BLOB Float32 et similarité en JS (`lib/vector.ts`), sans extension native.
