@@ -1,0 +1,228 @@
+/**
+ * Catalogue des modèles recommandés et modes d'utilisation. Données pures, partagées client/serveur.
+ *
+ * Choix pour une RTX 4070 Super (12 Go de VRAM), décembre 2026, modèles gratuits (Apache 2.0 / Gemma) :
+ * la vitesse vient d'un modèle qui tient ENTIER en VRAM (poids + cache de contexte). Au-delà, Ollama
+ * répartit entre GPU et RAM : plus intelligent, mais nettement plus lent. Les tailles sont celles
+ * d'ollama.com (quantification par défaut).
+ */
+
+export type Capability = "tools" | "thinking" | "vision" | "code" | "embed";
+
+export type CatalogModel = {
+  id: string; // tag Ollama exact
+  label: string;
+  vendor: string;
+  sizeGb: number; // taille du téléchargement ≈ poids en mémoire
+  params: string;
+  context: string;
+  caps: Capability[];
+  blurb: string;
+  /** Mis en avant dans le gestionnaire (installé par « tout le pack recommandé »). */
+  recommended?: boolean;
+};
+
+export const CATALOG: CatalogModel[] = [
+  {
+    id: "qwen3.5:9b",
+    label: "Qwen 3.5 9B",
+    vendor: "Alibaba",
+    sizeGb: 6.6,
+    params: "9B dense",
+    context: "256k",
+    caps: ["tools", "thinking", "vision", "code"],
+    blurb: "Le meilleur rapport qualité/vitesse sur 12 Go : code, web, outils, réflexion activable. Modèle par défaut.",
+    recommended: true,
+  },
+  {
+    id: "qwen3.5:4b",
+    label: "Qwen 3.5 4B",
+    vendor: "Alibaba",
+    sizeGb: 3.3,
+    params: "4B dense",
+    context: "256k",
+    caps: ["tools", "thinking", "vision"],
+    blurb: "Ultra rapide pour les questions simples, reformulations, résumés. Sait aussi appeler les outils.",
+    recommended: true,
+  },
+  {
+    id: "gemma4:12b-it-qat",
+    label: "Gemma 4 12B (QAT)",
+    vendor: "Google",
+    sizeGb: 7.2,
+    params: "12B dense",
+    context: "256k",
+    caps: ["tools", "thinking", "vision"],
+    blurb: "Quantifié à l'entraînement (QAT) : qualité proche du plein format, tient en VRAM. Très bon en rédaction et en raisonnement.",
+    recommended: true,
+  },
+  {
+    id: "embeddinggemma",
+    label: "EmbeddingGemma",
+    vendor: "Google",
+    sizeGb: 0.6,
+    params: "300M",
+    context: "2k",
+    caps: ["embed"],
+    blurb: "Embeddings pour la mémoire et la recherche sémantique dans l'historique. Indispensable, minuscule.",
+    recommended: true,
+  },
+  {
+    id: "qwen3.6:35b-a3b-coding",
+    label: "Qwen 3.6 35B-A3B Coding",
+    vendor: "Alibaba",
+    sizeGb: 23,
+    params: "35B MoE · 3B actifs",
+    context: "256k",
+    caps: ["tools", "thinking", "code"],
+    blurb: "Spécialiste code, bien plus fort que les 9B. MoE : seuls 3B travaillent par jeton, donc utilisable en GPU + RAM (32 Go de RAM conseillés).",
+  },
+  {
+    id: "gemma4:26b-a4b-it-qat",
+    label: "Gemma 4 26B-A4B (QAT)",
+    vendor: "Google",
+    sizeGb: 16,
+    params: "26B MoE · 4B actifs",
+    context: "256k",
+    caps: ["tools", "thinking", "vision"],
+    blurb: "Raisonnement et synthèse de haut niveau, MoE rapide malgré la taille. Pour la recherche approfondie quand la qualité prime.",
+  },
+  {
+    id: "qwen4:35b-a3b",
+    label: "Qwen 4 35B-A3B",
+    vendor: "Alibaba",
+    sizeGb: 37,
+    params: "35B MoE · 3B actifs",
+    context: "1M",
+    caps: ["tools", "thinking", "vision", "code"],
+    blurb: "Le plus fort de la liste (sorti en décembre 2026). Lourd : 48 Go de RAM conseillés, et plus lent car surtout en RAM.",
+  },
+];
+
+export const catalogById = (id: string) => CATALOG.find((m) => m.id === id);
+
+export type ModeId = "rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep";
+
+export type Mode = {
+  id: ModeId;
+  label: string;
+  hint: string;
+  icon: "zap" | "sparkles" | "brain" | "code" | "cpu" | "globe" | "telescope";
+  model: string;
+  think: boolean;
+  /** Outils web autorisés ; "force" = le modèle doit chercher avant de répondre. */
+  web: boolean | "force";
+  temperature: number;
+  maxToolSteps: number;
+  /** Ajouté au prompt système pour ce mode. */
+  addendum?: string;
+};
+
+export const DEFAULT_MODES: Mode[] = [
+  {
+    id: "rapide",
+    label: "Rapide",
+    hint: "Réponse instantanée, petit modèle",
+    icon: "zap",
+    model: "qwen3.5:4b",
+    think: false,
+    web: true,
+    temperature: 0.6,
+    maxToolSteps: 3,
+    addendum: "Réponds brièvement et directement.",
+  },
+  {
+    id: "polyvalent",
+    label: "Polyvalent",
+    hint: "Le bon équilibre pour tout",
+    icon: "sparkles",
+    model: "qwen3.5:9b",
+    think: false,
+    web: true,
+    temperature: 0.6,
+    maxToolSteps: 6,
+  },
+  {
+    id: "reflechi",
+    label: "Réfléchi",
+    hint: "Prend le temps de raisonner",
+    icon: "brain",
+    model: "qwen3.5:9b",
+    think: true,
+    web: true,
+    temperature: 0.6,
+    maxToolSteps: 8,
+    addendum: "Raisonne soigneusement, vérifie tes conclusions, signale tes incertitudes.",
+  },
+  {
+    id: "code",
+    label: "Code",
+    hint: "Code rapide, tout en VRAM",
+    icon: "code",
+    model: "qwen3.5:9b",
+    think: false,
+    web: true,
+    temperature: 0.2,
+    maxToolSteps: 6,
+    addendum:
+      "Tu es un développeur senior. Code complet et exécutable, blocs markdown avec le langage, pas de pseudo-code. Explique brièvement les choix importants. Pour une API ou une lib récente, vérifie sa doc avec web_search/fetch_url.",
+  },
+  {
+    id: "code_plus",
+    label: "Code+",
+    hint: "Gros modèle code, GPU + RAM",
+    icon: "cpu",
+    model: "qwen3.6:35b-a3b-coding",
+    think: false,
+    web: true,
+    temperature: 0.2,
+    maxToolSteps: 8,
+    addendum:
+      "Tu es un développeur senior. Code complet et exécutable, blocs markdown avec le langage. Architecture propre, cas limites gérés, explique les compromis.",
+  },
+  {
+    id: "web",
+    label: "Web",
+    hint: "Cherche avant de répondre",
+    icon: "globe",
+    model: "qwen3.5:9b",
+    think: false,
+    web: "force",
+    temperature: 0.4,
+    maxToolSteps: 6,
+    addendum:
+      "Commence TOUJOURS par web_search (plusieurs requêtes si utile), lis les meilleures sources avec fetch_url, puis réponds en citant tes sources [titre](url).",
+  },
+  {
+    id: "deep",
+    label: "Recherche approfondie",
+    hint: "Plan, dizaines de sources, rapport",
+    icon: "telescope",
+    model: "qwen3.5:9b",
+    think: true,
+    web: "force",
+    temperature: 0.4,
+    maxToolSteps: 18,
+    addendum: [
+      "Mode RECHERCHE APPROFONDIE. Méthode obligatoire :",
+      "1. Décompose la question en 3 à 6 sous-questions.",
+      "2. Pour chacune, fais au moins une web_search avec des formulations variées (français ET anglais).",
+      "3. Lis au moins 4 sources primaires ou de qualité avec fetch_url ; croise-les, écarte les sources faibles.",
+      "4. Si des sources se contredisent, cherche une source de plus pour trancher.",
+      "5. Rédige un rapport structuré : synthèse en tête, sections par sous-question, points d'incertitude, puis « Sources » avec les liens.",
+      "Ne conclus pas avant d'avoir assez de matière.",
+    ].join("\n"),
+  },
+];
+
+/** Estimation de la mémoire du cache de contexte (Go) pour un modèle, cache KV en q8_0. Grossière mais prudente. */
+export function kvCacheGb(model: CatalogModel | undefined, contextTokens: number): number {
+  if (!model || model.caps.includes("embed")) return 0;
+  const perThousand = model.sizeGb > 15 ? 0.05 : model.sizeGb > 5 ? 0.045 : 0.03; // Go par 1k jetons
+  return Math.round(((contextTokens / 1000) * perThousand + 0.4) * 10) / 10;
+}
+
+/** Tient-il entièrement en VRAM (poids + cache + marge) ? Pur, testé. */
+export function fitsInVram(sizeGb: number, vramGb: number, cacheGb: number, reserveGb = 1.2): "gpu" | "hybrid" {
+  return sizeGb + cacheGb + reserveGb <= vramGb ? "gpu" : "hybrid";
+}
