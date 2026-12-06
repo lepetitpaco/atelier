@@ -57,6 +57,10 @@ ENV NODE_ENV=production \
     OLLAMA_KEEP_ALIVE=60m \
     OLLAMA_MAX_LOADED_MODELS=2 \
     OLLAMA_NUM_PARALLEL=1 \
+    # Cache de compilation des noyaux CUDA dans le volume persistant : sinon il est perdu à chaque
+    # recréation du container et le premier chargement de chaque modèle prend ~20 s de plus (#5)
+    CUDA_CACHE_PATH=/root/.ollama/cuda-cache \
+    CUDA_CACHE_MAXSIZE=1073741824 \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     TZ=Europe/Paris
