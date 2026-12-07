@@ -64,6 +64,9 @@ Examples: 8 GB NVIDIA card → Qwen 3.5 9B; 12 GB (RTX 4070) → Qwen 3.5 9B + G
 | `make status` | GPU, loaded models, share in graphics memory |
 | `make backup` / `make restore FILE=…` | Back up or restore the database |
 | `make update` | `git pull` and rebuild |
+| `make password-reset` | Forgot the password: removes it |
+
+`make help` lists every command by category (start, see what's going on, models, data, advanced).
 
 ## From your phone
 

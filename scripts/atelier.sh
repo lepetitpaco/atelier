@@ -115,8 +115,10 @@ cnode() { need_running; compose exec -T "$SVC" node --input-type=module -; }
 # ── Commandes ────────────────────────────────────────────────────────────────
 
 cmd_help() {
-  printf '\n\033[1;33m  ATELIER\033[0m — assistant IA 100 %% local, un seul container\n\n'
-  grep -hE '^[a-zA-Z_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $1, $2}'
+  printf '\n\033[1;33m  ATELIER\033[0m — assistant IA 100 %% local, un seul container\n'
+  # Titres « ##@ » et commandes « cible: ## texte » du Makefile, dans l'ordre (sans la cible help)
+  awk '/^##@ / { printf "\n  \033[1m%s\033[0m\n", substr($0, 5); next }
+       /^[a-zA-Z_-]+:.*## / && !/^help:/ { n = $0; sub(/:.*/, "", n); t = $0; sub(/^[^#]*## /, "", t); printf "    \033[36m%-15s\033[0m %s\n", n, t }' Makefile
   printf '\n  Interface : \033[1m%s\033[0m   ·   API Ollama : http://localhost:%s\n\n' "$URL" "$OLLAMA_PORT"
 }
 
@@ -370,13 +372,6 @@ cmd_restore() {
 
 cmd_update() {
   git pull --ff-only && prepare && compose build --pull && cleanup && compose up -d && ok "À jour"
-}
-
-cmd_nuke() {
-  printf '\033[31m✗\033[0m Supprime la base et les modèles (des dizaines de Go à retélécharger).\n'
-  read -rp "  Tape 'oui' : " r
-  [ "$r" = oui ] || { echo "Annulé"; exit 1; }
-  compose down -v && ok "Tout est supprimé"
 }
 
 # ── Installation sur n'importe quelle machine (#21) ──────────────────────────────
