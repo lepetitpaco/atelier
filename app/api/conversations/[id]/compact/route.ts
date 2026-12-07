@@ -8,10 +8,10 @@ import { fail, json } from "../../../_lib";
 export const dynamic = "force-dynamic";
 export const maxDuration = 600;
 
-/** Compacte la conversation : résume les anciens messages avec le modèle de la conversation. */
+/** Compacts the conversation: summarizes older messages with the conversation's model. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  // Langue de l'interface (#23), pour le message affiché ; corps absent = français
+  // Interface language (#23), for the displayed message; no body = French
   const lang = asLang(((await req.json().catch(() => ({}))) as { lang?: unknown }).lang);
   const conv = getConversation(id);
   if (!conv) return fail(translate(lang, "server.convNotFound"), 404);

@@ -1,6 +1,6 @@
 /**
- * Mémoire long terme, dans la base (donc indépendante du modèle) : faits durables, globaux ou propres
- * à un projet, retrouvés par similarité pour chaque message.
+ * Long-term memory, in the database (so independent of the model): lasting facts, global or specific
+ * to a project, retrieved by similarity for each message.
  */
 import { db, now } from "./db";
 import { embedOne } from "./embeddings";
@@ -17,14 +17,14 @@ export type Memory = {
   score?: number;
 };
 
-/** Au-delà : doublon (le souvenir existant est rafraîchi au lieu d'en créer un second). */
+/** Above this: duplicate (the existing memory is refreshed instead of creating a second one). */
 export const DUPLICATE_SIMILARITY = 0.92;
-/** En dessous : pas injecté dans le contexte. */
+/** Below this: not injected into the context. */
 export const RELEVANCE_SIMILARITY = 0.45;
 
 const COLS = `id, project_id, content, source, conversation_id, created_at, updated_at`;
 
-/** Scope : `undefined` = tout, `null` = global seulement, id = global + ce projet. */
+/** Scope: `undefined` = everything, `null` = global only, id = global + this project. */
 function scopeWhere(projectId: string | null | undefined): { sql: string; params: unknown[] } {
   if (projectId === undefined) return { sql: "1=1", params: [] };
   if (projectId === null) return { sql: "project_id IS NULL", params: [] };
@@ -62,7 +62,7 @@ export async function addMemory(
   opts: { projectId?: string | null; conversationId?: string | null } = {},
 ): Promise<{ memory: Memory; duplicate: boolean }> {
   const text = content.trim().slice(0, 2000);
-  if (!text) throw new Error("Souvenir vide");
+  if (!text) throw new Error("Empty memory");
   const projectId = opts.projectId ?? null;
   const vec = await embedOne(text, "document");
   if (vec) {
@@ -97,13 +97,13 @@ export function deleteMemory(id: number): boolean {
 export function formatMemoriesForPrompt(memories: Memory[]): string {
   if (!memories.length) return "";
   return [
-    "## Mémoire long terme (ce que tu sais déjà de l'utilisateur)",
-    ...memories.map((m) => `- ${m.content}${m.project_id ? " (projet)" : ""}`),
-    "Sers-t'en quand c'est utile, sans les réciter.",
+    "## Long-term memory (what you already know about the user)",
+    ...memories.map((m) => `- ${m.content}${m.project_id ? " (project)" : ""}`),
+    "Use it when helpful, without reciting it.",
   ].join("\n");
 }
 
-/** Recalcule les vecteurs manquants (changement de modèle d'embeddings, Ollama absent à l'ajout). */
+/** Recomputes missing vectors (embedding model changed, Ollama absent when added). */
 export async function reindexMemories(): Promise<number> {
   const rows = db().prepare(`SELECT id, content FROM memories WHERE embedding IS NULL`).all() as Array<{ id: number; content: string }>;
   let n = 0;

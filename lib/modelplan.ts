@@ -1,12 +1,12 @@
 /**
- * Onglet Modèles (#26) : quels modèles servent, lesquels manquent, lesquels ne servent plus.
- * Fonction pure (sans accès à Ollama ni à la base), utilisée par l'interface et testée.
+ * Models tab (#26): which models are in use, which are missing, which are no longer used.
+ * Pure function (no access to Ollama or the database), used by the UI and tested.
  *
- * « Servir » = être le modèle d'au moins un mode, tel qu'il est réglé (profil ou choix à la main).
- * Le modèle d'indexation (mémoire, dossiers liés) est à part : jamais « inutilisé », jamais proposé à la suppression.
+ * "In use" = being the model of at least one mode, as currently set (profile or manual choice).
+ * The indexing model (memory, linked folders) is separate: never "unused", never offered for deletion.
  */
 
-/** Même modèle, avec ou sans le suffixe `:latest` qu'Ollama ajoute. */
+/** Same model, with or without the `:latest` suffix Ollama adds. */
 export function sameName(a: string, b: string): boolean {
   const n = (s: string) => (s.includes(":") ? s : `${s}:latest`);
   return n(a) === n(b);
@@ -15,13 +15,13 @@ export function sameName(a: string, b: string): boolean {
 export type ModelUse<M extends string = string> = { id: string; modes: M[] };
 
 export type ModelPlan<M extends string = string> = {
-  /** Installés et utilisés par au moins un mode, dans l'ordre des modes. */
+  /** Installed and used by at least one mode, in mode order. */
   used: ModelUse<M>[];
-  /** Utilisés par un mode mais pas encore téléchargés. */
+  /** Used by a mode but not downloaded yet. */
   missing: ModelUse<M>[];
-  /** Installés, utilisés par aucun mode (hors modèle d'indexation). */
+  /** Installed, used by no mode (excluding the indexing model). */
   unused: { id: string; bytes: number }[];
-  /** Le modèle d'indexation est-il là ? */
+  /** Is the indexing model present? */
   embedReady: boolean;
 };
 

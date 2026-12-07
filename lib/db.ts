@@ -1,7 +1,7 @@
 /**
- * Base SQLite embarquée (un fichier dans /data) : conversations, messages, mémoire, projets, fichiers,
- * réglages. Recherche plein texte par FTS5, vecteurs en BLOB (voir lib/vector.ts).
- * Le schéma se crée/migre tout seul à l'ouverture (PRAGMA user_version).
+ * Embedded SQLite database (one file in /data): conversations, messages, memory, projects, files,
+ * settings. Full-text search with FTS5, vectors as BLOBs (see lib/vector.ts).
+ * The schema creates/migrates itself on open (PRAGMA user_version).
  */
 import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
@@ -12,7 +12,7 @@ type DB = Database.Database;
 const g = globalThis as unknown as { __atelierDb?: DB };
 
 const MIGRATIONS: string[] = [
-  // v1 — schéma initial
+  // v1 — initial schema
   `
   CREATE TABLE projects (
     id           TEXT PRIMARY KEY,
@@ -105,8 +105,8 @@ const MIGRATIONS: string[] = [
     value  TEXT NOT NULL
   );
   `,
-  // v2 — journal d'utilisation : une ligne par réponse, sans le contenu des messages.
-  // Pas de clé étrangère : le journal survit à la suppression des conversations.
+  // v2 — usage log: one row per answer, without the message content.
+  // No foreign key: the log survives conversation deletion.
   `
   CREATE TABLE usage_log (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,7 +160,7 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX system_log_at ON system_log(at);
   `,
-  // v3 — chemins liés (fichiers ou dossiers de la machine lus sur place, voir lib/links.ts)
+  // v3 — linked paths (files or folders of the machine read in place, see lib/links.ts)
   `
   CREATE TABLE links (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -191,13 +191,13 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX link_chunks_file ON link_chunks(link_id, rel_path);
   `,
-  // v4 — mode Auto : choix de l'aiguilleur (mode, raison, par règles ou par le modèle, durée)
+  // v4 — Auto mode: the router's choice (mode, reason, by rules or by the model, duration)
   `ALTER TABLE usage_log ADD COLUMN route TEXT;`,
-  // v5 — mémoire de travail par conversation et notes de lecture (lib/workmem.ts), en JSON
+  // v5 — per-conversation working memory and reading notes (lib/workmem.ts), as JSON
   `ALTER TABLE conversations ADD COLUMN memo TEXT;
    ALTER TABLE usage_log ADD COLUMN notes INTEGER;
    ALTER TABLE usage_log ADD COLUMN notes_ms INTEGER;`,
-  // v6 — pièces jointes (#28) : images d'un message (réduites par le navigateur), supprimées avec lui
+  // v6 — attachments (#28): a message's images (shrunk by the browser), deleted with it
   `CREATE TABLE attachments (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     message_id       INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -233,7 +233,7 @@ export function openDb(file?: string): DB {
   return db;
 }
 
-/** Connexion unique du process (gardée dans globalThis pour le hot-reload). */
+/** The process's single connection (kept in globalThis for hot reload). */
 export function db(): DB {
   if (!g.__atelierDb) g.__atelierDb = openDb(process.env.ATELIER_DB_FILE);
   return g.__atelierDb;
@@ -242,7 +242,7 @@ export function db(): DB {
 export const now = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
 
-/** JSON en colonne TEXT. */
+/** JSON in a TEXT column. */
 export const parseJson = <T>(s: string | null | undefined): T | null => {
   if (!s) return null;
   try {

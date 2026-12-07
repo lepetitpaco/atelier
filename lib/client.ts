@@ -1,4 +1,4 @@
-/** Appels API côté navigateur + regroupement des messages pour l'affichage. Aucun import serveur. */
+/** Browser-side API calls + grouping of messages for display. No server imports. */
 import type { CatalogModel, Mode } from "./catalog";
 import type { Suits } from "./profiles";
 import type { ChatRequest, ContextInfo, RunStats, StreamEvent, UiToolEvent } from "./types";
@@ -15,7 +15,7 @@ export type Conversation = {
   summary_upto: number;
   created_at: string;
   updated_at: string;
-  /** Une réponse s'écrit en fond (liste seulement). */
+  /** An answer is being written in the background (list only). */
   running?: boolean;
 };
 
@@ -31,7 +31,7 @@ export type MessageRow = {
   status: string;
   stats: (RunStats & { summary?: string; error?: boolean; args?: Record<string, unknown>; data?: unknown }) | null;
   created_at: string;
-  /** Images jointes (#28) : `id` une fois enregistrées (image servie par /api/attachments/:id), `url` = aperçu avant. */
+  /** Attached images (#28): `id` once saved (image served by /api/attachments/:id), `url` = preview before that. */
   attachments?: { id?: number; name: string; mime: string; url?: string }[];
 };
 
@@ -39,7 +39,7 @@ export type Memory = { id: number; project_id: string | null; content: string; s
 export type Project = { id: string; name: string; description: string; instructions: string; color: string; created_at: string; updated_at: string; conversation_count?: number; file_count?: number };
 export type ProjectFile = { id: number; project_id: string; name: string; size: number; created_at: string };
 export type HistoryHit = { message_id: number; conversation_id: string; conversation_title: string; project_id: string | null; role: string; content: string; created_at: string };
-/** Chemin lié (lib/linkstore.ts, sans import serveur ici). */
+/** Linked path (lib/linkstore.ts, without a server import here). */
 export type LinkInfo = {
   id: number;
   kind: "file" | "dir";
@@ -68,7 +68,7 @@ export type ModelsInfo = {
   embedModel: string;
   contextTokens: number;
   warmup: WarmupState;
-  /** Profil matériel (#18) : palier et cartes, modèles choisis. */
+  /** Hardware profile (#18): tier and cards, chosen models. */
   profile: {
     preset: string;
     tier: string;
@@ -169,7 +169,7 @@ async function readNdjson<T>(res: Response, onEvent: (e: T) => void) {
   }
 }
 
-/** Se rattache à la réponse en cours d'une conversation ; false s'il n'y en a pas. */
+/** Re-attaches to a conversation's answer in progress; false if there is none. */
 export async function followChat(conversationId: string, onEvent: (e: StreamEvent) => void, signal: AbortSignal): Promise<boolean> {
   const res = await fetch(`/api/chat?conversationId=${encodeURIComponent(conversationId)}`, { signal });
   if (res.status === 204 || !res.body) return false;
@@ -191,7 +191,7 @@ export async function pullModel(name: string, onEvent: (e: PullEvent) => void, s
   await readNdjson(res, onEvent);
 }
 
-// ── Regroupement pour l'affichage ────────────────────────────────────────────
+// ── Grouping for display ─────────────────────────────────────────────────────
 
 export type Part = { type: "text"; text: string } | { type: "thinking"; text: string } | { type: "tool"; tool: UiToolEvent };
 
@@ -200,7 +200,7 @@ export type Turn =
   | { kind: "assistant"; key: string; parts: Part[]; status: string; stats: RunStats | null; model: string | null; userId: number | null; lastId: number }
   | { kind: "compacted"; key: string; count: number };
 
-/** Message utilisateur, puis un seul bloc assistant (pensée, outils, texte). Marque l'endroit compacté. Pure, testée. */
+/** User message, then a single assistant block (thinking, tools, text). Marks the compacted spot. Pure, tested. */
 export function groupTurns(rows: MessageRow[], summaryUpto = 0): Turn[] {
   const turns: Turn[] = [];
   let current: Extract<Turn, { kind: "assistant" }> | null = null;
@@ -242,7 +242,7 @@ export function groupTurns(rows: MessageRow[], summaryUpto = 0): Turn[] {
   return turns;
 }
 
-/** Libellé de groupe de date pour la barre latérale. Pure, testée. */
+/** Date group label for the sidebar. Pure, tested. */
 export function dateBucket(iso: string, now = new Date(), lang: Lang = "fr"): string {
   const d = new Date(iso);
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -254,7 +254,7 @@ export function dateBucket(iso: string, now = new Date(), lang: Lang = "fr"): st
   return d.toLocaleDateString(LOCALE[lang], { month: "long", year: "numeric" });
 }
 
-/** Taille lisible (Go / GB…). Pure, testée. */
+/** Readable size (Go / GB…). Pure, tested. */
 export const formatBytes = (n: number, lang: Lang = "fr") =>
   n >= 1e9
     ? translate(lang, "unit.gb", { n: (n / 1e9).toFixed(1) })
@@ -265,7 +265,7 @@ export const formatBytes = (n: number, lang: Lang = "fr") =>
         : translate(lang, "unit.b", { n });
 export const formatTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
 
-/** Lit un fichier texte côté navigateur (refuse les binaires). */
+/** Reads a text file in the browser (refuses binaries). */
 export async function readTextFile(file: File, maxBytes = 2_000_000, lang: Lang = "fr"): Promise<string> {
   if (file.size > maxBytes) throw new Error(translate(lang, "file.tooBig", { name: file.name, size: formatBytes(file.size, lang), max: formatBytes(maxBytes, lang) }));
   const text = await file.text();
@@ -273,7 +273,7 @@ export async function readTextFile(file: File, maxBytes = 2_000_000, lang: Lang 
   return text;
 }
 
-/** Langage d'un bloc de code d'après l'extension. Pure. */
+/** Code block language from the extension. Pure. */
 export function langFromName(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const map: Record<string, string> = { ts: "typescript", tsx: "tsx", js: "javascript", jsx: "jsx", py: "python", rs: "rust", go: "go", php: "php", rb: "ruby", sh: "bash", ps1: "powershell", yml: "yaml", yaml: "yaml", md: "markdown", json: "json", css: "css", html: "html", sql: "sql", java: "java", kt: "kotlin", swift: "swift", c: "c", cpp: "cpp", cs: "csharp", dart: "dart", toml: "toml" };

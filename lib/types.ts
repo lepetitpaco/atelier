@@ -1,4 +1,4 @@
-/** Types partagés client / serveur (aucun import serveur ici). */
+/** Types shared by client and server (no server imports here). */
 
 export type RunStats = {
   model: string;
@@ -12,9 +12,9 @@ export type RunStats = {
   memoriesUsed?: number;
   knowledge?: string[];
   gpuPercent?: number;
-  /** Mode Auto (#8) : pourquoi ce mode a été choisi, et une suggestion éventuelle. */
+  /** Auto mode (#8): why this mode was chosen, and an optional suggestion. */
   auto?: { reason: string; by: string; suggest?: string };
-  /** Éclaireur (#14) : petit modèle qui a exploré avant le modèle du mode. */
+  /** Scout (#14): small model that explored before the mode's model. */
   scout?: string;
 };
 
@@ -37,18 +37,18 @@ export type ChatRequest = {
   projectId?: string | null;
   content: string;
   mode?: string;
-  /** Surcharge ponctuelle du modèle du mode. */
+  /** One-off override of the mode's model. */
   model?: string;
   web?: boolean;
   regenerateFrom?: number;
   editMessageId?: number;
-  /** Chemins à lier à la conversation avant de répondre (nouvelle conversation). */
+  /** Paths to link to the conversation before answering (new conversation). */
   links?: string[];
-  /** Message issu de la file d'attente (« queued ») ou d'un envoi forcé fusionné (« merged »), pour le journal. */
+  /** Message coming from the queue ("queued") or from a merged forced send ("merged"), for the log. */
   origin?: "queued" | "merged";
-  /** Langue de l'interface (#23) pour les statuts et erreurs affichés ; les consignes restent en français. */
+  /** UI language (#23) for displayed statuses and errors; the instructions stay in French. */
   lang?: "fr" | "en";
-  /** Images jointes (#28), réduites par le navigateur : base64 sans préfixe. */
+  /** Attached images (#28), downscaled by the browser: base64 without prefix. */
   images?: { name: string; mime: string; data: string }[];
 };
 

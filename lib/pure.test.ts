@@ -1,4 +1,4 @@
-/** Tests des fonctions pures : `npm test` (node:test via tsx). */
+/** Tests for the pure functions: `npm test` (node:test via tsx). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cosine, fromBlob, toBlob, topK } from "./vector";
@@ -20,7 +20,7 @@ import { keepPrevious, parseRoute, ROUTABLE_MODES, ruleRoute } from "./router";
 import { gitignoreMatcher, isBinaryName, isIgnoredDir, isSensitive, isWithin, toContainerPath, toHostPath } from "./links";
 import { detectAnomalies, median, parseMeminfo, scriptLeak, systemWarnings } from "./watch";
 
-test("vecteurs : aller-retour BLOB et cosinus", () => {
+test("vectors: BLOB round trip and cosine", () => {
   const v = [0.1, -0.5, 2];
   const back = fromBlob(toBlob(v));
   assert.ok(back);
@@ -37,7 +37,7 @@ test("vecteurs : aller-retour BLOB et cosinus", () => {
   assert.deepEqual(top.map((r) => r.id), [1]);
 });
 
-test("recherche : fusion RRF, requête FTS sûre, extrait", () => {
+test("search: RRF merge, safe FTS query, excerpt", () => {
   const merged = rrfMerge([[{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 3 }]], (x) => x.id);
   assert.equal(merged[0].id, 2);
   assert.equal(ftsQuery('next.js "app" (router)'), '"next.js" "app" "router"*');
@@ -47,7 +47,7 @@ test("recherche : fusion RRF, requête FTS sûre, extrait", () => {
   assert.ok(s.startsWith("…") && s.endsWith("…"));
 });
 
-test("projets : découpage en morceaux", () => {
+test("projects: chunking", () => {
   assert.deepEqual(chunkText(""), []);
   assert.equal(chunkText("court").length, 1);
   const long = Array.from({ length: 40 }, (_, i) => `Paragraphe ${i} `.repeat(10)).join("\n\n");
@@ -56,7 +56,7 @@ test("projets : découpage en morceaux", () => {
   assert.ok(chunks.every((c) => c.length <= 600));
 });
 
-test("contexte : coupe de compactage et budget", () => {
+test("context: compaction cut and budget", () => {
   const rows = ["user", "assistant", "user", "assistant", "tool", "assistant", "user", "assistant", "user", "assistant"].map((role) => ({ role })) as Pick<MessageRow, "role">[];
   const cut = pickCompactionCut(rows, 4);
   assert.equal(rows[cut].role, "user");
@@ -69,11 +69,11 @@ test("contexte : coupe de compactage et budget", () => {
   ];
   const kept = trimHistory(msgs, 10_000);
   assert.equal(kept[0].role, "user");
-  // Budget trop serré : la question reste quand même (avant : seule la réponse restait)
+  // Budget too tight: the question still stays (before: only the answer stayed)
   const tight = trimHistory(msgs, 150);
   assert.equal(tight[0].role, "user");
 
-  // Un échange avec beaucoup de fichiers lus : la question reste, les lectures sont raccourcies
+  // An exchange with many files read: the question stays, the reads are shortened
   const big = [
     { role: "user" as const, content: "vieille question" },
     { role: "assistant" as const, content: "vieille réponse" },
@@ -83,11 +83,11 @@ test("contexte : coupe de compactage et budget", () => {
   ];
   const sent = trimHistory(big, 20_000);
   assert.ok(sent.some((m) => m.content === "analyse le code"));
-  assert.ok(estimateMessages(sent) <= 20_000 + 15_000); // les 3 derniers messages restent entiers
-  // La jauge compte les vieux résultats raccourcis, comme l'envoi
-  // Échange en cours : intact (géré par les notes de lecture), pour garder le cache d'Ollama stable
+  assert.ok(estimateMessages(sent) <= 20_000 + 15_000); // the last 3 messages stay whole
+  // The gauge counts old results as shortened, like the sending
+  // Current exchange: intact (handled by the reading notes), to keep Ollama's cache stable
   assert.equal(shrinkOldTools(big).at(-2)?.content.length, 15_000);
-  // Échanges précédents : raccourcis, et la règle ne bouge pas quand l'échange en cours grandit
+  // Previous exchanges: shortened, and the rule does not move when the current exchange grows
   const older = [
     { role: "user" as const, content: "q1" },
     ...Array.from({ length: 10 }, () => ({ role: "tool" as const, content: "y".repeat(15_000) })),
@@ -97,13 +97,13 @@ test("contexte : coupe de compactage et budget", () => {
   assert.ok(estimateMessages(shrinkOldTools(older)) < estimateMessages(older) / 5);
   const grown = [...older, { role: "tool" as const, content: "z".repeat(15_000) }];
   assert.deepEqual(shrinkOldTools(grown).slice(0, older.length), shrinkOldTools(older));
-  // Compactage : peu de messages, on peut garder seulement le dernier échange
+  // Compaction: few messages, only the last exchange can be kept
   const rowsBig = big.map(({ role }) => ({ role })) as Pick<MessageRow, "role">[];
   assert.equal(pickCompactionCut(rowsBig, 6), -1);
   assert.equal(pickCompactionCut(rowsBig, 2), 2);
 });
 
-test("tâches de fond : titre et faits", () => {
+test("background tasks: title and facts", () => {
   assert.equal(cleanTitle('Titre : « Refacto des notes ».'), "Refacto des notes");
   assert.equal(cleanTitle("<think>hmm</think>\n\nClosures JS"), "Closures JS");
   assert.deepEqual(parseFacts('{"facts":[{"fact":"L\'utilisateur code en Go.","scope":"project"},"court"]}'), [
@@ -112,14 +112,14 @@ test("tâches de fond : titre et faits", () => {
   assert.deepEqual(parseFacts("pas du json"), []);
 });
 
-test("outils : arguments objet ou chaîne", () => {
+test("tools: object or string arguments", () => {
   assert.deepEqual(parseToolArgs({ q: 1 }), { q: 1 });
   assert.deepEqual(parseToolArgs('{"q":"x"}'), { q: "x" });
   assert.deepEqual(parseToolArgs("[1]"), {});
   assert.deepEqual(parseToolArgs("oops"), {});
 });
 
-test("web : liens DuckDuckGo, pages html/lite, IP privées", () => {
+test("web: DuckDuckGo links, html/lite pages, private IPs", () => {
   assert.equal(decodeDdgHref("//duckduckgo.com/l/?uddg=https%3A%2F%2Fnextjs.org%2Fblog&rut=x"), "https://nextjs.org/blog");
   assert.equal(decodeDdgHref("https://duckduckgo.com/y.js?ad=1"), null);
   const html = `<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.com">A titre</a><a class="result__snippet">Extrait A</a></div>
@@ -131,14 +131,14 @@ test("web : liens DuckDuckGo, pages html/lite, IP privées", () => {
   for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700::1111"]) assert.ok(!isPrivateAddress(ip), ip);
 });
 
-test("embeddings : préfixes de tâche", () => {
+test("embeddings: task prefixes", () => {
   assert.equal(withTaskPrefix("x", "query", "embeddinggemma"), "task: search result | query: x");
   assert.equal(withTaskPrefix("x", "document", "embeddinggemma"), "title: none | text: x");
   assert.equal(withTaskPrefix("x", "query", "nomic-embed-text"), "search_query: x");
   assert.equal(withTaskPrefix("x", "query", "bge-m3"), "x");
 });
 
-test("catalogue : ajustement à la VRAM d'une 4070 Super", () => {
+test("catalog: fit in the VRAM of a 4070 Super", () => {
   const vram = 12282 / 1024;
   const fit = (id: string) => {
     const m = CATALOG.find((c) => c.id === id)!;
@@ -149,11 +149,11 @@ test("catalogue : ajustement à la VRAM d'une 4070 Super", () => {
   assert.equal(fit("gemma4:26b-a4b-it-qat"), "hybrid");
   assert.equal(fit("qwen3.6:35b-a3b-coding"), "hybrid");
   assert.equal(fit("qwen4:35b-a3b"), "hybrid");
-  // chaque mode pointe vers un modèle recommandé : le pack suffit pour que tous les modes marchent
+  // every mode points to a recommended model: the pack is enough for all modes to work
   for (const m of DEFAULT_MODES) assert.ok(CATALOG.some((c) => c.id === m.model && c.recommended), m.id);
 });
 
-test("ollama : noms de modèles et nvidia-smi", () => {
+test("ollama: model names and nvidia-smi", () => {
   assert.ok(sameModel("embeddinggemma", "embeddinggemma:latest"));
   assert.ok(!sameModel("qwen3.5:9b", "qwen3.5:4b"));
   assert.deepEqual(parseNvidiaSmi("NVIDIA GeForce RTX 4070 SUPER, 12282, 8120, 34, 52, 591.44\n"), {
@@ -167,7 +167,7 @@ test("ollama : noms de modèles et nvidia-smi", () => {
   assert.equal(parseNvidiaSmi(""), null);
 });
 
-test("interface : regroupement des messages et dates", () => {
+test("UI: message grouping and dates", () => {
   const row = (id: number, role: MessageRow["role"], content = "", extra: Partial<MessageRow> = {}): MessageRow => ({
     id, conversation_id: "c", role, content, thinking: null, tool_calls: null, tool_name: null, model: "m", status: "done", stats: null, created_at: "", ...extra,
   });
@@ -190,7 +190,7 @@ test("interface : regroupement des messages et dates", () => {
   assert.equal(formatBytes(6.6e9, "en"), "6.6 GB");
 });
 
-test("export : markdown et nom de fichier", () => {
+test("export: markdown and file name", () => {
   const row = (id: number, role: MessageRow["role"], content: string, extra: Partial<MessageRow> = {}) =>
     ({ id, conversation_id: "c", role, content, thinking: null, tool_calls: null, tool_name: null, model: null, status: "done", stats: null, created_at: "", ...extra }) as never;
   const md = conversationToMarkdown({ title: "Mon test", created_at: "2026-12-06T00:00:00Z", model: "qwen3.5:9b", summary: null }, [
@@ -204,7 +204,7 @@ test("export : markdown et nom de fichier", () => {
   assert.equal(exportFileName("Été 2026 : bilan !"), "Ete-2026-bilan.md");
 });
 
-test("surveillance : mémoire, médiane et lenteurs anormales", () => {
+test("monitoring: memory, median and abnormal slowness", () => {
   const meminfo = "MemTotal:       41077044 kB\nMemFree:         1000000 kB\nMemAvailable:   20480000 kB\nSwapTotal:      10485760 kB\nSwapFree:        9437184 kB\n";
   assert.deepEqual(parseMeminfo(meminfo), { ramTotalMb: 40114, ramAvailableMb: 20000, swapUsedMb: 1024 });
   assert.equal(median([3, 1, 2]), 2);
@@ -217,9 +217,9 @@ test("surveillance : mémoire, médiane et lenteurs anormales", () => {
   const slow = detectAnomalies({ ...normal, tokensPerSecond: 30, loadMs: 20000, firstTokenMs: 21000, gpuPercent: 60 }, base);
   assert.equal(slow.length, 3);
   assert.match(slow[0], /génération lente/);
-  // Pas assez d'historique : rien sur la vitesse
+  // Not enough history: nothing about speed
   assert.deepEqual(detectAnomalies({ ...normal, tokensPerSecond: 10 }, { ...base, samples: 2 }), []);
-  // Réponse trop courte pour juger la vitesse
+  // Reply too short to judge speed
   assert.deepEqual(detectAnomalies({ ...normal, tokensPerSecond: 10, outputTokens: 20 }, base), []);
   assert.match(detectAnomalies({ ...normal, firstTokenMs: 60_000 }, base)[0], /premier jeton/);
   assert.match(detectAnomalies({ ...normal, gpuPercent: 0 }, { ...base, samples: 0 })[0], /CPU/);
@@ -229,35 +229,35 @@ test("surveillance : mémoire, médiane et lenteurs anormales", () => {
   assert.deepEqual(systemWarnings({ ramTotalMb: 40000, ramAvailableMb: 20000, swapUsedMb: 0, gpuTemp: 60 }), []);
 });
 
-test("surveillance : caractères chinois glissés dans une réponse en français", () => {
+test("monitoring: Chinese characters slipped into a French reply", () => {
   assert.equal(scriptLeak("Comment ça marche ?", "Une pompe à chaleur capte la chaleur."), null);
   const leak = scriptLeak("Comment ça marche ?", "La pompe 热泵 capte la chaleur 的 de l'air.");
   assert.match(leak ?? "", /^3 caractère/);
-  // Appels répétés : pas d'état caché dans l'expression régulière
+  // Repeated calls: no hidden state in the regular expression
   assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
   assert.equal(scriptLeak("Traduis 你好", "Bonjour 你好"), null);
   assert.ok(scriptLeak("Bonjour", "Salut 你好"));
 });
 
-test("chemins liés : conversion, confinement et fichiers sensibles", () => {
-  assert.equal(toContainerPath("F:\\dev\\homedash\\src"), "/host/f/dev/homedash/src");
-  assert.equal(toContainerPath('"C:\\Users\\Paco\\Documents\\"'), "/host/c/Users/Paco/Documents");
+test("linked paths: conversion, confinement and sensitive files", () => {
+  assert.equal(toContainerPath("F:\\dev\\myapp\\src"), "/host/f/dev/myapp/src");
+  assert.equal(toContainerPath('"C:\\Users\\me\\Documents\\"'), "/host/c/Users/me/Documents");
   assert.equal(toContainerPath("f:/dev/x.ts"), "/host/f/dev/x.ts");
   assert.equal(toContainerPath("/host/f/dev"), "/host/f/dev");
-  assert.equal(toContainerPath("F:\\"), null); // racine d'un disque : refusée (trop large)
+  assert.equal(toContainerPath("F:\\"), null); // drive root: refused (too broad)
   assert.equal(toContainerPath("F:\\dev\\..\\Windows"), null);
   assert.equal(toContainerPath("dev\\x"), null);
-  assert.equal(toContainerPath("/etc"), null); // un seul niveau : trop large
+  assert.equal(toContainerPath("/etc"), null); // a single level: too broad
   assert.equal(toContainerPath("/host/../etc"), null);
-  assert.equal(toHostPath("/host/f/dev/homedash"), "F:\\dev\\homedash");
-  // Linux et macOS (#19)
+  assert.equal(toHostPath("/host/f/dev/myapp"), "F:\\dev\\myapp");
+  // Linux and macOS (#19)
   assert.equal(toContainerPath("/home/pote/projets"), "/host/home/pote/projets");
-  assert.equal(toContainerPath("/Users/paco/dev/"), "/host/Users/paco/dev");
+  assert.equal(toContainerPath("/Users/me/dev/"), "/host/Users/me/dev");
   assert.equal(toContainerPath("/home"), null);
   assert.equal(toContainerPath("/home/pote/../root"), null);
   assert.equal(toHostPath("/host/home/pote/projets", "linux"), "/home/pote/projets");
-  assert.equal(toHostPath("/host/Users/paco/dev", "macos"), "/Users/paco/dev");
-  assert.ok(isSensitive("/host/Users/paco/Library/Keychains/login.keychain-db"));
+  assert.equal(toHostPath("/host/Users/me/dev", "macos"), "/Users/me/dev");
+  assert.ok(isSensitive("/host/Users/me/Library/Keychains/login.keychain-db"));
   assert.ok(isSensitive("/host/home/pote/.local/share/keyrings/x"));
   assert.ok(isSensitive("/host/etc/shadow"));
 
@@ -265,7 +265,7 @@ test("chemins liés : conversion, confinement et fichiers sensibles", () => {
   assert.ok(isWithin("/host/f/dev/a", "/host/f/dev/a"));
   assert.ok(!isWithin("/host/f/dev/ab/x", "/host/f/dev/a"));
 
-  for (const p of ["/host/c/Users/Paco/.ssh/id_ed25519", "/host/f/p/.env", "/host/f/p/.env.local", "/host/f/p/cert.pem", "/host/c/Users/Paco/AppData/Roaming/x", "/host/f/p/.git/config", "/host/f/p/id_rsa.pub", "/host/c/Users/Paco/.config/gh/hosts.yml"]) {
+  for (const p of ["/host/c/Users/me/.ssh/id_ed25519", "/host/f/p/.env", "/host/f/p/.env.local", "/host/f/p/cert.pem", "/host/c/Users/me/AppData/Roaming/x", "/host/f/p/.git/config", "/host/f/p/id_rsa.pub", "/host/c/Users/me/.config/gh/hosts.yml"]) {
     assert.ok(isSensitive(p), p);
   }
   assert.ok(isSensitive("/host/f/p/.env.production"));
@@ -284,12 +284,12 @@ test("chemins liés : conversion, confinement et fichiers sensibles", () => {
   assert.ok(!ign("src/index.ts", false));
 });
 
-test("web : page anti-robot de DuckDuckGo", () => {
+test("web: DuckDuckGo anti-bot page", () => {
   assert.ok(isDdgChallenge('<div class="anomaly-modal__title">Unfortunately, bots use DuckDuckGo too.</div>'));
   assert.ok(!isDdgChallenge('<a class="result__a" href="https://example.com">Example</a>'));
 });
 
-test("mode Auto : règles, sortie du modèle, pas de descente en gamme", () => {
+test("Auto mode: rules, model output, no stepping down the lineup", () => {
   assert.equal(ruleRoute("j'ai cette erreur :\nTraceback (most recent call last):\n  File x.py")?.mode, "code");
   assert.equal(ruleRoute("corrige ça\n```ts\nconst a = 1\n```")?.mode, "code");
   assert.equal(ruleRoute("revue de code de tout le projet\n```ts\nx\n```")?.mode, "code_plus");
@@ -300,25 +300,27 @@ test("mode Auto : règles, sortie du modèle, pas de descente en gamme", () => {
   assert.equal(deep?.mode, "reflechi");
   assert.ok(deep?.suggest);
   assert.equal(ruleRoute("merci !")?.mode, "rapide");
-  assert.equal(ruleRoute("Comment marche une pompe à chaleur ?"), null); // au modèle de trancher
+  assert.equal(ruleRoute("Comment marche une pompe à chaleur ?"), null); // up to the model to decide
 
-  assert.deepEqual(parseRoute('{"mode":"reflechi","raison":"problème de logique"}'), { mode: "reflechi", reason: "problème de logique", by: "modèle" });
-  assert.equal(parseRoute('{"mode":"deep","raison":"x"}'), null); // jamais choisi seul
+  assert.deepEqual(parseRoute('{"mode":"reflechi","reason":"logic problem"}'), { mode: "reflechi", reason: "logic problem", by: "modèle" });
+  assert.deepEqual(parseRoute('{"mode":"reflechi","raison":"problème de logique"}'), { mode: "reflechi", reason: "problème de logique", by: "modèle" }); // older key
+  assert.equal(parseRoute('{"mode":"deep","raison":"x"}'), null); // never chosen on its own
   assert.equal(parseRoute("pas du json"), null);
 
   const modelSays = (mode: "rapide" | "reflechi") => ({ mode, reason: "x", by: "modèle" as const });
-  assert.ok(keepPrevious(modelSays("rapide"), "reflechi")); // ne redescend pas sur un avis du modèle
-  assert.ok(!keepPrevious(modelSays("reflechi"), "rapide")); // monter, oui
-  assert.ok(keepPrevious({ mode: "rapide", reason: "x", by: "règles" }, "reflechi")); // « merci » : pas de descente vers Rapide
-  assert.ok(!keepPrevious({ mode: "web", reason: "x", by: "règles" }, "reflechi")); // règle nette (actualité) : on suit
+  assert.ok(keepPrevious(modelSays("rapide"), "reflechi")); // does not step down on the model's opinion
+  assert.ok(!keepPrevious(modelSays("reflechi"), "rapide")); // stepping up, yes
+  assert.ok(keepPrevious({ mode: "rapide", reason: "x", by: "règles" }, "reflechi")); // "merci": no stepping down to Rapide
+  assert.ok(!keepPrevious({ mode: "web", reason: "x", by: "règles" }, "reflechi")); // clear rule (news): follow it
   assert.ok(!keepPrevious(modelSays("rapide"), null));
   assert.deepEqual(ROUTABLE_MODES.length, 6);
 });
 
-test("mémoire de travail et notes de lecture : sources, choix des lectures, notes, bloc", () => {
+test("working memory and reading notes: sources, choice of reads, notes, block", () => {
   assert.equal(sourceOf({ tool_name: "read_file", content: "F:\\dev\\x\\lib\\agent.ts (lignes 1-312 sur 312)\n    1  /**" }), "F:\\dev\\x\\lib\\agent.ts");
+  assert.equal(sourceOf({ tool_name: "read_file", content: "D:\\projects\\x\\lib\\agent.ts (lines 1-312 of 312)\n    1  /**" }), "D:\\projects\\x\\lib\\agent.ts");
   assert.equal(sourceOf({ tool_name: "fetch_url", content: "# Titre\nhttps://exemple.fr/page\n\ntexte" }), "https://exemple.fr/page");
-  assert.match(sourceOf({ tool_name: "web_search", content: "[1] Résultat" }), /^web_search : /);
+  assert.match(sourceOf({ tool_name: "web_search", content: "[1] Résultat" }), /^web_search: /);
 
   const big = "x".repeat(2000);
   const rows = [
@@ -328,7 +330,7 @@ test("mémoire de travail et notes de lecture : sources, choix des lectures, not
     { id: 17, role: "tool", status: "noted", tool_name: "read_file", content: big },
     { id: 18, role: "tool", status: "done", tool_name: "read_file", content: "court" },
   ] as Pick<MessageRow, "id" | "role" | "status" | "tool_name" | "content">[];
-  // Après la question, pas déjà notées, assez longues, sauf les 3 plus récentes
+  // After the question, not already noted, long enough, except the 3 most recent
   assert.deepEqual(pickNotable(rows, 10, 3).map((r) => r.id), [12, 13]);
   assert.deepEqual(pickNotable(rows, 10, 0).map((r) => r.id), [12, 13, 14, 15, 16]);
   assert.deepEqual(pickNotable(rows, 14, 0).map((r) => r.id), [15, 16]);
@@ -339,28 +341,28 @@ test("mémoire de travail et notes de lecture : sources, choix des lectures, not
 
   assert.equal(memoBlock({ work: "", files: {} }), "");
   const block = memoBlock({ work: "### Objectif\nanalyser", files: { "a.ts": "note a", "b.ts": "note b" } });
-  assert.match(block, /Mémoire de travail/);
+  assert.match(block, /Working memory/);
   assert.match(block, /### a\.ts\nnote a/);
-  // Trop long : les notes les plus récentes sont gardées
+  // Too long: the most recent notes are kept
   const tight = memoBlock({ work: "", files: { "vieux.ts": "v".repeat(500), "recent.ts": "r".repeat(500) } }, 700);
   assert.match(tight, /recent\.ts/);
   assert.doesNotMatch(tight, /vieux\.ts/);
 });
 
-test("mode Auto : repérage par l'éclaireur sur une analyse d'ensemble d'un dossier lié", () => {
+test("Auto mode: scouting on an overall analysis of a linked folder", () => {
   const r = ruleRoute("Analyse le code du projet et dis moi ce que t'en penses", { hasLinks: true });
   assert.equal(r?.mode, "code_plus");
   assert.equal(r?.scout, true);
   const small = ruleRoute("explique cette fonction", { hasLinks: true });
   assert.equal(small?.mode, "code_plus");
-  assert.ok(!small?.scout); // question ciblée : pas de repérage
-  assert.ok(!ruleRoute("analyse ce texte de loi")?.scout); // sans dossier lié : pas de repérage
+  assert.ok(!small?.scout); // targeted question: no scouting
+  assert.ok(!ruleRoute("analyse ce texte de loi")?.scout); // no linked folder: no scouting
 });
 
-test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
+test("hardware profile: models chosen by VRAM and RAM", () => {
   const nv = (vramGb: number, ramGb: number) => chooseProfile({ gpu: "nvidia", gpuName: "RTX", vramGb, ramGb });
 
-  // Cette machine : RTX 4070 Super 12 Go, 40 Go de RAM pour WSL
+  // Reference machine: RTX 4070 Super 12 GB, 40 GB of RAM for WSL
   const me = nv(12, 39.2);
   assert.equal(me.tier, "NVIDIA 12 Go");
   assert.equal(me.daily, "qwen3.5:9b");
@@ -369,49 +371,49 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   assert.equal(me.modes.reflechi, "gemma4:26b-a4b-it-qat");
   assert.equal(me.modes.code_plus, "qwen3.6:35b-a3b-coding");
   assert.equal(me.modes.deep, "qwen4:35b-a3b");
-  assert.ok(!me.pack.includes("qwen3.5:4b")); // plus d'alternance 4B ↔ 9B
+  assert.ok(!me.pack.includes("qwen3.5:4b")); // no more 4B ↔ 9B switching
   assert.ok(me.pack.includes("embeddinggemma"));
 
-  // Même carte, WSL laissé à 16 Go : pas de qwen4, et on le dit
+  // Same card, WSL left at 16 GB: no qwen4, and it says so
   const lowRam = nv(12, 16);
   assert.equal(lowRam.deep, undefined);
   assert.ok(lowRam.notes.some((n) => n.key === "noDeep"));
 
-  // 8 Go : 9B avec contexte réduit
+  // 8 GB: 9B with a reduced context
   const eight = nv(8, 32);
   assert.equal(eight.daily, "qwen3.5:9b");
   assert.equal(eight.contextTokens, 16384);
 
-  // 6 Go : 4B
+  // 6 GB: 4B
   assert.equal(nv(6, 16).daily, "qwen3.5:4b");
 
-  // 24 Go : le 26B tient entier → devient le modèle du quotidien
+  // 24 GB: the 26B fits entirely → becomes the daily model
   const big = nv(24, 64);
   assert.equal(big.daily, "gemma4:26b-a4b-it-qat");
-  assert.equal(big.modes.reflechi, "qwen3.8:27b"); // tient entier sur 24 Go
+  assert.equal(big.modes.reflechi, "qwen3.8:27b"); // fits entirely on 24 GB
   assert.equal(big.modes.deep, "qwen4:35b-a3b");
 
-  // 16 Go : Gemma 12B au quotidien, gpt-oss pour réfléchir
+  // 16 GB: Gemma 12B daily, gpt-oss for reasoning
   const sixteen = nv(16, 32);
   assert.equal(sixteen.daily, "gemma4:12b-it-qat");
   assert.equal(sixteen.modes.reflechi, "gpt-oss:20b");
 
-  // Machine minuscule : toujours au moins un modèle
+  // Tiny machine: always at least one model
   const tiny = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 4 });
   assert.equal(tiny.daily, "qwen3.5:0.8b");
   assert.ok(tiny.pack.length >= 2);
   assert.equal(chooseProfile({ gpu: "apple", vramGb: 8, ramGb: 8 }).daily, "qwen3.5:4b");
-  assert.equal(chooseProfile({ gpu: "none", vramGb: 0, ramGb: 8 }).daily, "qwen3.5:2b"); // PC sans GPU, 8 Go
+  assert.equal(chooseProfile({ gpu: "none", vramGb: 0, ramGb: 8 }).daily, "qwen3.5:2b"); // PC without GPU, 8 GB
 
-  // Preset imposé par l'utilisateur
+  // Preset forced by the user
   const forced = chooseProfile({ gpu: "nvidia", vramGb: 12, ramGb: 40 }, "nvidia-8");
   assert.equal(forced.preset, "nvidia-8");
   assert.ok(forced.forced);
-  assert.equal(forced.contextTokens, 16384); // calculé pour une carte de 8 Go
-  assert.equal(forced.hardware.vramGb, 12); // la vraie machine reste affichée
+  assert.equal(forced.contextTokens, 16384); // computed for an 8 GB card
+  assert.equal(forced.hardware.vramGb, 12); // the real machine is still displayed
   assert.equal(presetFor({ gpu: "nvidia", vramGb: 12, ramGb: 40 }).id, "nvidia-12");
 
-  // Mac : mémoire unifiée, rien ne déborde
+  // Mac: unified memory, nothing spills
   const mac = (gb: number) => chooseProfile({ gpu: "apple", gpuName: "Apple M3 Pro", vramGb: gb, ramGb: gb });
   assert.equal(mac(16).daily, "qwen3.5:9b");
   assert.equal(mac(16).coder, undefined);
@@ -419,29 +421,29 @@ test("profil matériel : modèles choisis selon la VRAM et la RAM", () => {
   assert.equal(mac(36).deep, undefined);
   assert.equal(mac(64).deep, "qwen4:35b-a3b");
 
-  // Sans GPU : petit modèle, et on prévient
+  // No GPU: small model, with a warning
   const cpu = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 32 });
   assert.equal(cpu.daily, "qwen3.5:4b");
   assert.ok(cpu.notes.some((n) => n.key === "cpu"));
 
-  // Chaque modèle choisi existe dans le catalogue, et chaque palier affiche ses cartes
+  // Every chosen model exists in the catalog, and every tier shows its cards
   for (const p of [me, eight, big, sixteen, tiny, mac(16), mac(24), mac(36), mac(64), cpu]) for (const id of p.pack) assert.ok(CATALOG.some((c) => c.id === id || `${c.id}:latest` === id), id);
   assert.ok(cardsFor({ gpu: "nvidia", vramGb: 16, ramGb: 32 }).cards.includes("RTX 5080"));
 });
 
-test("presets : chaque modèle cité existe au catalogue et a ses besoins mémoire", () => {
+test("presets: every listed model exists in the catalog and has its memory needs", () => {
   for (const p of PRESETS) {
     for (const ids of Object.values(p.pick)) {
       for (const id of ids) {
-        assert.ok(NEEDS[id], `${p.id} : besoins mémoire manquants pour ${id}`);
-        assert.ok(CATALOG.some((c) => c.id === id), `${p.id} : ${id} absent du catalogue`);
+        assert.ok(NEEDS[id], `${p.id}: missing memory needs for ${id}`);
+        assert.ok(CATALOG.some((c) => c.id === id), `${p.id}: ${id} missing from the catalog`);
       }
     }
-    assert.ok(p.pick.daily.length > 0, `${p.id} : pas de modèle du quotidien`);
+    assert.ok(p.pick.daily.length > 0, `${p.id}: no daily model`);
   }
 });
 
-test("i18n : mêmes clés en français et en anglais, variables remplacées", () => {
+test("i18n: same keys in French and English, variables replaced", () => {
   assert.deepEqual(Object.keys(DICT.en).sort(), Object.keys(DICT.fr).sort());
   assert.equal(translate("en", "pack.download", { size: 42 }), "Download everything (42 GB)");
   assert.equal(translate("fr", "pack.download", { size: 42 }), "Tout télécharger (42 Go)");
@@ -450,43 +452,43 @@ test("i18n : mêmes clés en français et en anglais, variables remplacées", ()
   assert.equal(langFromNavigator(undefined), "en");
 });
 
-test("fitFor : étiquette tient / déborde / lent / trop gros", () => {
+test("fitFor: label fits / spills / slow / too big", () => {
   const me = { gpu: "nvidia" as const, vramGb: 12, ramGb: 40 };
   assert.equal(fitFor(me, "qwen3.5:9b"), "whole");
-  assert.equal(fitFor(me, "gemma4:26b-a4b-it-qat"), "spill"); // MoE en VRAM + RAM
-  assert.equal(fitFor(me, "qwen3.8:27b"), "slow"); // dense qui déborde
+  assert.equal(fitFor(me, "gemma4:26b-a4b-it-qat"), "spill"); // MoE in VRAM + RAM
+  assert.equal(fitFor(me, "qwen3.8:27b"), "slow"); // dense model that spills
   assert.equal(fitFor({ ...me, ramGb: 16 }, "qwen4:35b-a3b"), "too-big");
   const mac16 = { gpu: "apple" as const, vramGb: 16, ramGb: 16 };
   assert.equal(fitFor(mac16, "qwen3.5:9b"), "whole");
-  assert.equal(fitFor(mac16, "gpt-oss:20b"), "too-big"); // Mac : pas de débordement
+  assert.equal(fitFor(mac16, "gpt-oss:20b"), "too-big"); // Mac: no spilling
   assert.equal(fitFor({ gpu: "none", vramGb: 0, ramGb: 8 }, "qwen3.5:2b"), "whole");
   assert.equal(fitFor(me, "inconnu:7b"), undefined);
-  assert.equal(fitFor(me, "inconnu:7b", 4.7), "whole"); // estimation par la taille du fichier
-  // Le profil choisi est cohérent : ses modèles ne sont jamais « trop gros »
+  assert.equal(fitFor(me, "inconnu:7b", 4.7), "whole"); // estimate from the file size
+  // The chosen profile is consistent: its models are never "too big"
   for (const hw of [me, mac16, { gpu: "none" as const, vramGb: 0, ramGb: 32 }]) {
     const p = chooseProfile(hw);
-    for (const id of p.pack.filter((m) => m !== "embeddinggemma")) assert.notEqual(fitFor(hw, id), "too-big", `${id} sur ${hw.gpu}`);
+    for (const id of p.pack.filter((m) => m !== "embeddinggemma")) assert.notEqual(fitFor(hw, id), "too-big", `${id} on ${hw.gpu}`);
   }
 });
 
-test("i18n : chaque mode et chaque modèle du catalogue a sa traduction anglaise", () => {
+test("i18n: every mode and every catalog model has its English translation", () => {
   for (const m of [AUTO_MODE, ...DEFAULT_MODES]) {
-    assert.ok(m.labelEn.trim() && m.hintEn.trim(), `mode ${m.id} sans anglais`);
+    assert.ok(m.labelEn.trim() && m.hintEn.trim(), `mode ${m.id} without English`);
     assert.equal(modeLabel(m, "en"), m.labelEn);
     assert.equal(modeLabel(m, "fr"), m.label);
     assert.equal(modeHint(m, "en"), m.hintEn);
   }
   for (const c of CATALOG) {
-    assert.ok(c.blurbEn.trim(), `modèle ${c.id} sans anglais`);
-    assert.notEqual(c.blurbEn, c.blurb, `modèle ${c.id} : texte anglais identique au français`);
+    assert.ok(c.blurbEn.trim(), `model ${c.id} without English`);
+    assert.notEqual(c.blurbEn, c.blurb, `model ${c.id}: English text identical to the French`);
     assert.equal(modelBlurb(c, "en"), c.blurbEn);
     assert.equal(modelBlurb(c, "fr"), c.blurb);
   }
-  // Ancien objet sans champ anglais (ex. réponse d'un serveur pas à jour) : repli sur le français
+  // Old object without English field (e.g. answer from an outdated server): falls back to French
   assert.equal(modeLabel({ label: "Rapide" }, "en"), "Rapide");
 });
 
-test("i18n : statuts passagers reconnus dans les deux langues, langue de la requête", () => {
+test("i18n: transient statuses recognized in both languages, request language", () => {
   for (const lang of ["fr", "en"] as const) {
     assert.ok(isTransientStatus(translate(lang, "status.compacting")));
     assert.ok(isTransientStatus(translate(lang, "status.loading", { model: "qwen3.5:9b" })));
@@ -499,9 +501,9 @@ test("i18n : statuts passagers reconnus dans les deux langues, langue de la requ
   assert.equal(asLang(undefined), "fr");
 });
 
-test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one a son .other", () => {
+test("i18n: plurals (fr: 0 and 1 singular, en: only 1), every .one has its .other", () => {
   for (const k of Object.keys(DICT.fr)) {
-    if (k.endsWith(".one")) assert.ok(k.replace(/\.one$/, ".other") in DICT.fr, `${k} sans .other`);
+    if (k.endsWith(".one")) assert.ok(k.replace(/\.one$/, ".other") in DICT.fr, `${k} without .other`);
   }
   assert.equal(translatePlural("fr", "common.files", 0), "0 fichier");
   assert.equal(translatePlural("fr", "common.files", 1), "1 fichier");
@@ -511,9 +513,9 @@ test("i18n : pluriels (fr : 0 et 1 au singulier, en : seulement 1), chaque .one 
   assert.equal(translatePlural("en", "thread.memories", 2), "2 memories");
 });
 
-test("rolesByModel : un modèle qui sert plusieurs rôles n'apparaît qu'une fois", () => {
+test("rolesByModel: a model serving several roles appears only once", () => {
   const me = chooseProfile({ gpu: "nvidia", vramGb: 12, ramGb: 40 });
-  assert.deepEqual(rolesByModel(me).map((r) => r.roles.length), [1, 1, 1, 1]); // 4 modèles distincts
+  assert.deepEqual(rolesByModel(me).map((r) => r.roles.length), [1, 1, 1, 1]); // 4 distinct models
   const mac16 = chooseProfile({ gpu: "apple", vramGb: 16, ramGb: 16 });
   assert.deepEqual(rolesByModel(mac16), [
     { id: "qwen3.5:9b", roles: ["daily"] },
@@ -521,6 +523,6 @@ test("rolesByModel : un modèle qui sert plusieurs rôles n'apparaît qu'une foi
   ]);
   const tiny = chooseProfile({ gpu: "none", vramGb: 0, ramGb: 4 });
   assert.deepEqual(rolesByModel(tiny), [{ id: "qwen3.5:0.8b", roles: ["daily", "reasoner", "coder", "deep"] }]);
-  // Chaque preset a son nom anglais, sans « Go »
+  // Every preset has its English name, without "Go"
   for (const p of PRESETS) assert.ok(p.labelEn && !/ Go\b|Sans/.test(p.labelEn), p.id);
 });

@@ -38,7 +38,7 @@ function usePref<T>(key: string, initial: T): [T, (v: T) => void] {
       const raw = localStorage.getItem(key);
       if (raw !== null) setV(JSON.parse(raw) as T);
     } catch {
-      /* stockage indisponible */
+      /* storage unavailable */
     }
   }, [key]);
   const set = useCallback(
@@ -55,7 +55,7 @@ function usePref<T>(key: string, initial: T): [T, (v: T) => void] {
   return [v, set];
 }
 
-/** Applique un évènement du flux à la réponse en cours. */
+/** Applies a stream event to the reply in progress. */
 function applyEvent(parts: Part[], e: StreamEvent): Part[] {
   const last = parts[parts.length - 1];
   switch (e.type) {
@@ -88,7 +88,7 @@ export function Atelier() {
   const [modes, setModes] = useState<Mode[]>(DEFAULT_MODES);
   const [installed, setInstalled] = useState<InstalledModel[]>([]);
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
-  // Liste des modèles reçue d'un Ollama qui répond (pour l'écran de bienvenue, #18)
+  // Model list received from a responding Ollama (for the welcome screen, #18)
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [panel, setPanel] = useState<PanelId>(null);
@@ -105,8 +105,8 @@ export function Atelier() {
   const composer = useRef<ComposerHandle>(null);
   activeRef.current = activeId;
 
-  // File d'attente (#7) : messages écrits pendant une réponse, envoyés ensemble à la fin ;
-  // « forcer » arrête la réponse et ajoute tout au dernier message envoyé.
+  // Queue (#7): messages written during a reply, sent together at the end;
+  // "force" stops the reply and appends everything to the last sent message.
   type Queued = { text: string; links: string[]; images: ImagePart[] };
   const [queue, setQueue] = useState<Queued[]>([]);
   const queueRef = useRef<Queued[]>([]);
@@ -124,7 +124,7 @@ export function Atelier() {
   const turns = useMemo(() => groupTurns(rows, summaryUpto), [rows, summaryUpto]);
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const project = projects.find((p) => p.id === projectId) ?? null;
-  // Auto (#8) en tête : il choisit l'un des vrais modes pour chaque message
+  // Auto (#8) first: it picks one of the real modes for each message
   const allModes = useMemo(() => [AUTO_MODE, ...modes], [modes]);
   const mode = allModes.find((m) => m.id === modeId) ?? AUTO_MODE;
 
@@ -134,7 +134,7 @@ export function Atelier() {
   const refreshProjects = useCallback(() => {
     api.projects().then((r) => setProjects(r.projects)).catch(() => {});
   }, []);
-  // Machine détectée (#24) : accroche de l'accueil, et bandeau « pas de GPU » seulement si une carte NVIDIA est attendue
+  // Detected machine (#24): welcome tagline, and "no GPU" banner only if an NVIDIA card is expected
   const [hardware, setHardware] = useState<NonNullable<ModelsInfo["profile"]>["hardware"] | null>(null);
   const refreshModels = useCallback(() => {
     api
@@ -157,14 +157,14 @@ export function Atelier() {
       setSummaryUpto(r.conversation.summary_upto);
       setContext(r.context);
       setHighlightId(messageId ?? null);
-      // Réponse en train de s'écrire en fond (#9) : on s'y rattache
+      // Reply being written in the background (#9): reattach to it
       if (r.running) attachRef.current?.(id);
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
 
-  // ── Démarrage ──────────────────────────────────────────────────────────
+  // ── Startup ────────────────────────────────────────────────────────────
   useEffect(() => {
     refreshList();
     refreshProjects();
@@ -195,7 +195,7 @@ export function Atelier() {
     };
   }, [refreshList, refreshProjects, refreshModels, loadConversation]);
 
-  // Une conversation ouverte reprend son mode et son projet.
+  // An opened conversation restores its mode and project.
   useEffect(() => {
     if (active?.mode && active.mode !== modeId && allModes.some((m) => m.id === active.mode)) setModeId(active.mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -220,7 +220,7 @@ export function Atelier() {
   const newConversation = useCallback(() => {
     if (streaming) abortRef.current?.abort();
     clearQueue();
-    setModeId("auto"); // Auto par défaut pour une nouvelle conversation (#8)
+    setModeId("auto"); // Auto by default for a new conversation (#8)
     setActiveId(null);
     activeRef.current = null;
     setRows([]);
@@ -233,7 +233,7 @@ export function Atelier() {
     composer.current?.focus();
   }, [streaming]);
 
-  // ── Raccourcis clavier ─────────────────────────────────────────────────
+  // ── Keyboard shortcuts ─────────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -249,7 +249,7 @@ export function Atelier() {
         if (m) {
           e.preventDefault();
           setModeId(m.id);
-          // Retenu dans la conversation ouverte (#13)
+          // Saved in the open conversation (#13)
           if (activeRef.current) api.patchConversation(activeRef.current, { mode: m.id }).catch(() => {});
         }
       } else if (e.key === "Escape") setPanel(null);
@@ -258,7 +258,7 @@ export function Atelier() {
     return () => window.removeEventListener("keydown", onKey);
   }, [newConversation, allModes, setModeId]);
 
-  // ── Envoi ──────────────────────────────────────────────────────────────
+  // ── Sending ────────────────────────────────────────────────────────────
   const run = useCallback(
     async (req: Omit<ChatRequest, "mode" | "web" | "projectId">, optimistic?: { content: string; replaceFrom?: number; images?: ImagePart[] }) => {
       setError(null);
@@ -323,7 +323,7 @@ export function Atelier() {
         setStreaming(false);
         abortRef.current = null;
         if (convId && activeRef.current === convId) {
-          // Après un Stop, laisse le serveur enregistrer la réponse partielle.
+          // After a Stop, let the server save the partial reply.
           const id = convId;
           setTimeout(() => loadConversation(id).then(() => setLive(null)), ctrl.signal.aborted ? 500 : 0);
         } else setLive(null);
@@ -342,12 +342,12 @@ export function Atelier() {
     abortRef.current?.abort();
   }, []);
 
-  // ── Rattachement à une réponse en cours (#9) ────────────────────────────
-  // Changer de conversation ou fermer la page n'arrête plus une réponse : elle continue sur le
-  // serveur. En revenant, on suit la suite ; le serveur renvoie d'abord ce qui a déjà été produit.
+  // ── Reattaching to a reply in progress (#9) ─────────────────────────────
+  // Switching conversations or closing the page no longer stops a reply: it goes on on the
+  // server. On return we follow the rest; the server first resends what was already produced.
   const attach = useCallback(
     async (id: string) => {
-      if (abortRef.current && !abortRef.current.signal.aborted) return; // déjà en train de suivre
+      if (abortRef.current && !abortRef.current.signal.aborted) return; // already following
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       setStreaming(true);
@@ -362,7 +362,7 @@ export function Atelier() {
             if (e.type === "start") {
               if (e.userMessageId) {
                 lastUserRef.current = { id: e.userMessageId, content: "" };
-                // Les étapes déjà enregistrées vont être rejouées : on n'affiche qu'elles
+                // Already-saved steps will be replayed: show only those
                 setRows((prev) => prev.filter((r) => r.id <= e.userMessageId!));
               }
             } else if (e.type === "status") setStatus(e.text);
@@ -377,7 +377,7 @@ export function Atelier() {
           ctrl.signal,
         );
       } catch {
-        /* onglet parti ou conversation quittée : la réponse continue sur le serveur */
+        /* tab gone or conversation left: the reply goes on on the server */
       } finally {
         if (abortRef.current === ctrl) abortRef.current = null;
         setStreaming(false);
@@ -392,8 +392,8 @@ export function Atelier() {
   );
   attachRef.current = attach;
 
-  // ── Choix du mode (#13) ─────────────────────────────────────────────────
-  // Enregistré tout de suite dans la conversation ouverte : sinon, la rouvrir reprend l'ancien mode.
+  // ── Mode choice (#13) ───────────────────────────────────────────────────
+  // Saved right away in the open conversation: otherwise reopening it brings back the old mode.
   const chooseMode = useCallback(
     (id: string) => {
       setModeId(id);
@@ -403,8 +403,8 @@ export function Atelier() {
     [setModeId, refreshList],
   );
 
-  // ── File d'attente (#7) ─────────────────────────────────────────────────
-  // Images (#28) : envoyées sans l'aperçu ; l'aperçu sert au message affiché tout de suite
+  // ── Queue (#7) ──────────────────────────────────────────────────────────
+  // Images (#28): sent without the preview; the preview is for the message shown right away
   const wire = (images: ImagePart[]) => (images.length ? images.map(({ name, mime, data }) => ({ name, mime, data })) : undefined);
   const runRef = useRef(run);
   runRef.current = run;
@@ -429,12 +429,12 @@ export function Atelier() {
         setQueue([]);
         forceRef.current = merged;
         stop();
-      } else setQueue(items); // réponse pas encore partie : on attend qu'elle démarre
+      } else setQueue(items); // reply not started yet: wait for it to start
     },
     [streaming, run, stop],
   );
 
-  // Fin d'une réponse : message forcé (ajouté au dernier message), sinon la file en un seul message
+  // End of a reply: forced message (appended to the last message), otherwise the queue as a single message
   useEffect(() => {
     if (streaming) return;
     const forced = forceRef.current;
@@ -444,7 +444,7 @@ export function Atelier() {
       if (!lu) return;
       const prev = lu.content || rowsRef.current.find((r) => r.id === lu.id)?.content || "";
       const content = [prev, forced.text].filter(Boolean).join("\n\n");
-      // Laisse le serveur enregistrer la réponse interrompue avant de la remplacer
+      // Let the server save the interrupted reply before replacing it
       setTimeout(() => runRef.current({ content, editMessageId: lu.id, links: forced.links, images: wire(forced.images), origin: "merged" }, { content, replaceFrom: lu.id, images: forced.images }), 700);
       return;
     }

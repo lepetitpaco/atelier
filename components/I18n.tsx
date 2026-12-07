@@ -6,11 +6,11 @@ import { langFromNavigator, LOCALE, translate, translatePlural, type Key, type L
 type Vars = Record<string, string | number>;
 type Ctx = {
   lang: Lang;
-  /** Locale des dates et nombres (fr-FR / en-US). */
+  /** Locale for dates and numbers (fr-FR / en-US). */
   locale: string;
   setLang: (l: Lang) => void;
   t: (key: Key, vars?: Vars) => string;
-  /** Singulier ou pluriel selon n (clés `.one` / `.other`), n disponible en {n}. */
+  /** Singular or plural depending on n (keys `.one` / `.other`), n available as {n}. */
   tp: (base: PluralKey, n: number, vars?: Vars) => string;
 };
 
@@ -22,7 +22,7 @@ const LangContext = createContext<Ctx>({
   tp: (b, n, v) => translatePlural("fr", b, n, v),
 });
 
-/** Langue de l'interface (#23) : en base (/api/settings), sinon celle du navigateur. */
+/** Interface language (#23): from the database (/api/settings), otherwise the browser's. */
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("fr");
   useEffect(() => {

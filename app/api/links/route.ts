@@ -3,15 +3,15 @@ import { body, fail, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** GET ?conversationId=… ou ?projectId=… → chemins liés. */
+/** GET ?conversationId=… or ?projectId=… → linked paths. */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   return json({ links: listLinks({ conversationId: sp.get("conversationId"), projectId: sp.get("projectId") }) });
 }
 
 /**
- * POST { path, conversationId? | projectId? } → lie le chemin et lance son indexation.
- * POST { path, check: true } → vérifie seulement (avant que la conversation existe).
+ * POST { path, conversationId? | projectId? } → links the path and starts indexing it.
+ * POST { path, check: true } → only checks (before the conversation exists).
  */
 export async function POST(request: Request) {
   const b = await body<{ path: string; conversationId: string; projectId: string; check: boolean }>(request);
@@ -25,16 +25,16 @@ export async function POST(request: Request) {
   }
 }
 
-/** PATCH { id } → relance l'indexation (fichiers modifiés seulement). */
+/** PATCH { id } → reruns indexing (changed files only). */
 export async function PATCH(request: Request) {
   const { id } = await body<{ id: number }>(request);
-  if (!id || !getLink(Number(id))) return fail("Lien introuvable", 404);
+  if (!id || !getLink(Number(id))) return fail("Link not found", 404);
   void syncLink(Number(id));
   return json({ link: getLink(Number(id)) });
 }
 
-/** DELETE ?id=… → délie (le fichier lui-même n'est jamais touché). */
+/** DELETE ?id=… → unlinks (the file itself is never touched). */
 export async function DELETE(request: Request) {
   const id = Number(new URL(request.url).searchParams.get("id"));
-  return removeLink(id) ? json({ ok: true }) : fail("Lien introuvable", 404);
+  return removeLink(id) ? json({ ok: true }) : fail("Link not found", 404);
 }

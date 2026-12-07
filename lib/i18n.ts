@@ -1,8 +1,8 @@
 /**
- * Textes de l'interface en français et en anglais (#23). Le français fait référence : l'anglais doit
- * avoir exactement les mêmes clés (vérifié par le typage). La langue choisie est en base
- * (settings.uiLang, /api/settings) ; par défaut, celle du navigateur. Sans import serveur.
- * Règle : des mots simples, pas de jargon (MoE, palier, contexte…) à l'écran.
+ * UI texts in French and English (#23). French is the reference: English must
+ * have exactly the same keys (checked by the types). The chosen language is in the database
+ * (settings.uiLang, /api/settings); by default, the browser's. No server imports.
+ * Rule: plain words, no jargon (MoE, tier, context…) on screen.
  */
 export type Lang = "fr" | "en";
 
@@ -11,7 +11,6 @@ const fr = {
   "lang.fr": "Français",
   "lang.en": "English",
 
-  "machine.title": "Ta machine",
   "machine.gpu.nvidia": "Carte graphique {name} · {vram} Go",
   "machine.gpu.apple": "{name} · {vram} Go de mémoire",
   "machine.gpu.none": "Pas de carte graphique : tout tourne sur le processeur (plus lent)",
@@ -205,7 +204,7 @@ const fr = {
 
   "links.error": "erreur",
   "links.indexing": "indexation…",
-  "links.placeholder": "Chemin d'un dossier ou fichier, ex. F:\\dev\\homedash\\src",
+  "links.placeholder": "Chemin d'un dossier ou fichier, ex. D:\\projects\\myapp\\src",
   "links.link": "Lier",
   "links.readOnly": "Lecture seule, lu sur place",
   "links.unlinkName": "Délier {name}",
@@ -243,12 +242,9 @@ const fr = {
   "models.pullStarting": "démarrage…",
   "models.pullError": "erreur",
   "models.modes": "Modes · quel modèle pour quel usage",
-  "models.recommended": "recommandés",
   "models.toDownloadSuffix": " (à télécharger)",
   "models.thinkTitle": "Mode réflexion (le modèle raisonne avant de répondre)",
   "models.think": "réflexion",
-  "models.catalog": "Catalogue · sélection pour {vram} Go de VRAM",
-  "models.ctx": "ctx {n}",
   "models.inMemory": "en mémoire",
   "models.load": "charger",
   "models.downloading": "téléchargement…",
@@ -377,14 +373,11 @@ const fr = {
   "modes.help": "Atelier recommande un modèle par mode selon ta machine. Ce n'est qu'une recommandation : choisis celui que tu préfères.",
   "lib.useFor": "Utiliser pour…",
   "lib.optional": "En option",
-  "lib.embed": "Toujours nécessaire",
-  "lib.embedHelp": "Ce modèle ne discute pas : il range ce qu'Atelier retient et le contenu de tes dossiers liés pour les retrouver. Il est le même sur toutes les machines et ne se change pas : un autre ne saurait pas relire ce qui est déjà rangé.",
   "lib.othersNone": "Rien d'autre ne ferait mieux sur ta machine que ce que tu as déjà.",
   "lib.othersMore.one": "Voir aussi {n} modèle plus petit ou trop gros pour ta machine",
   "lib.othersMore.other": "Voir aussi les {n} modèles plus petits ou trop gros pour ta machine",
   "lib.othersLess": "Ne montrer que les alternatives",
   "lib.filter.all": "Tous",
-  "lib.embedRole": "Mémoire et recherche (automatique)",
   "fit.whole.nvidia": "Tient dans ta carte",
   "fit.whole.apple": "Tient dans ta mémoire",
   "fit.whole.none": "Tient dans ta RAM",
@@ -403,7 +396,6 @@ const en: Record<Key, string> = {
   "lang.fr": "Français",
   "lang.en": "English",
 
-  "machine.title": "Your machine",
   "machine.gpu.nvidia": "Graphics card {name} · {vram} GB",
   "machine.gpu.apple": "{name} · {vram} GB of memory",
   "machine.gpu.none": "No graphics card: everything runs on the processor (slower)",
@@ -597,7 +589,7 @@ const en: Record<Key, string> = {
 
   "links.error": "error",
   "links.indexing": "indexing…",
-  "links.placeholder": "Path to a folder or file, e.g. F:\\dev\\homedash\\src",
+  "links.placeholder": "Path to a folder or file, e.g. D:\\projects\\myapp\\src",
   "links.link": "Link",
   "links.readOnly": "Read-only, read in place",
   "links.unlinkName": "Unlink {name}",
@@ -635,12 +627,9 @@ const en: Record<Key, string> = {
   "models.pullStarting": "starting…",
   "models.pullError": "error",
   "models.modes": "Modes · which model for what",
-  "models.recommended": "recommended",
   "models.toDownloadSuffix": " (to download)",
   "models.thinkTitle": "Thinking mode (the model reasons before answering)",
   "models.think": "thinking",
-  "models.catalog": "Catalog · picks for {vram} GB of VRAM",
-  "models.ctx": "ctx {n}",
   "models.inMemory": "in memory",
   "models.load": "load",
   "models.downloading": "downloading…",
@@ -769,14 +758,11 @@ const en: Record<Key, string> = {
   "modes.help": "Atelier recommends one model per mode based on your machine. It's only a recommendation: pick the one you prefer.",
   "lib.useFor": "Use for…",
   "lib.optional": "Optional",
-  "lib.embed": "Always needed",
-  "lib.embedHelp": "This model doesn't chat: it files what Atelier remembers and the content of your linked folders so they can be found again. It is the same on every machine and can't be changed: another one couldn't read what is already filed.",
   "lib.othersNone": "Nothing else would do better on your machine than what you already have.",
   "lib.othersMore.one": "Also show {n} model that is smaller or too big for your machine",
   "lib.othersMore.other": "Also show the {n} models that are smaller or too big for your machine",
   "lib.othersLess": "Only show the alternatives",
   "lib.filter.all": "All",
-  "lib.embedRole": "Memory and search (automatic)",
   "fit.whole.nvidia": "Fits on your card",
   "fit.whole.apple": "Fits in your memory",
   "fit.whole.none": "Fits in your RAM",
@@ -790,27 +776,27 @@ const en: Record<Key, string> = {
 
 export const DICT: Record<Lang, Record<Key, string>> = { fr, en };
 
-/** Texte traduit, avec {variables}. Pur, testé. */
+/** Translated text, with {variables}. Pure, tested. */
 export function translate(lang: Lang, key: Key, vars: Record<string, string | number> = {}): string {
   const s = DICT[lang][key] ?? DICT.fr[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
 }
 
 /**
- * Nom, description d'un mode et présentation d'un modèle du catalogue dans la langue choisie (#23).
- * Les textes anglais sont dans lib/catalog.ts à côté des français ; l'id et les consignes ne changent pas.
+ * Name and description of a mode, and blurb of a catalog model, in the chosen language (#23).
+ * English texts are in lib/catalog.ts next to the French ones; the id and the instructions do not change.
  */
 export const modeLabel = (m: { label: string; labelEn?: string }, lang: Lang) => (lang === "en" && m.labelEn) || m.label;
 export const modeHint = (m: { hint: string; hintEn?: string }, lang: Lang) => (lang === "en" && m.hintEn) || m.hint;
 export const modelBlurb = (m: { blurb: string; blurbEn?: string }, lang: Lang) => (lang === "en" && m.blurbEn) || m.blurb;
 
-/** Clés qui ont une forme au singulier (`.one`) et au pluriel (`.other`). */
+/** Keys that have a singular (`.one`) and a plural (`.other`) form. */
 type PluralOf<K> = K extends `${infer B}.one` ? B : never;
 export type PluralKey = PluralOf<Key>;
 
 /**
- * Texte au singulier ou au pluriel selon n (disponible en {n}). Le français met 0 et 1 au singulier,
- * l'anglais seulement 1. Pur, testé.
+ * Singular or plural text depending on n (available as {n}). French uses the singular for 0 and 1,
+ * English only for 1. Pure, tested.
  */
 export function translatePlural(lang: Lang, base: PluralKey, n: number, vars: Record<string, string | number> = {}): string {
   const one = lang === "fr" ? Math.abs(n) < 2 : n === 1;
@@ -818,18 +804,18 @@ export function translatePlural(lang: Lang, base: PluralKey, n: number, vars: Re
 }
 
 /**
- * Statuts passagers envoyés par le serveur (compactage, chargement, choix d'Auto) : effacés dès que la
- * réponse arrive. Reconnus par leur début, dans les deux langues. Pur, testé.
+ * Transient statuses sent by the server (compaction, loading, Auto's choice): cleared as soon as the
+ * reply arrives. Recognized by their beginning, in both languages. Pure, tested.
  */
 const TRANSIENT: Key[] = ["status.compacting", "status.loading", "status.auto"];
 export const isTransientStatus = (s: string | null | undefined): boolean =>
   !!s && (Object.keys(DICT) as Lang[]).some((l) => TRANSIENT.some((k) => s.startsWith(DICT[l][k].split("{")[0])));
 
-/** Langue envoyée par le navigateur, ramenée à fr / en (français par défaut, comme les consignes). */
+/** Language sent by the browser, narrowed to fr / en (French by default, like the instructions). */
 export const asLang = (v: unknown): Lang => (v === "en" ? "en" : "fr");
 
-/** Locale pour les dates et les nombres. */
+/** Locale for dates and numbers. */
 export const LOCALE: Record<Lang, string> = { fr: "fr-FR", en: "en-US" };
 
-/** Langue du navigateur ramenée à fr / en. Pure. */
+/** Browser language narrowed to fr / en. Pure. */
 export const langFromNavigator = (nav: string | undefined): Lang => (nav?.toLowerCase().startsWith("fr") ? "fr" : "en");

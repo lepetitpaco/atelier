@@ -1,8 +1,8 @@
-// Faux Ollama pour tester l'interface et la boucle agent sans GPU.
-// Usage : node test/fake-ollama.mjs [port]  puis OLLAMA_URL=http://127.0.0.1:<port>
-// - un message contenant « cherche » déclenche un appel à web_search puis une réponse
-// - un message contenant « retiens » déclenche remember
-// - les embeddings sont un hachage déterministe des mots (même mots → vecteurs proches)
+// Fake Ollama to test the UI and the agent loop without a GPU.
+// Usage: node test/fake-ollama.mjs [port]  then OLLAMA_URL=http://127.0.0.1:<port>
+// - a message containing "cherche" triggers a web_search call then a reply
+// - a message containing "retiens" triggers remember
+// - embeddings are a deterministic hash of the words (same words → close vectors)
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 11555);
@@ -48,7 +48,7 @@ http.createServer(async (req, res) => {
     if (!body.stream) {
       const sys = msgs[0]?.content ?? "";
       if (body.format) return json({ message: { role: "assistant", content: JSON.stringify({ facts: /je suis|j'utilise|je code/i.test(msgs[1]?.content ?? "") ? [{ fact: "L'utilisateur code en TypeScript.", scope: "global" }] : [] }) } });
-      if (/titre/i.test(sys)) return json({ message: { role: "assistant", content: "Titre de test" } });
+      if (/titre|\btitle\b/i.test(sys)) return json({ message: { role: "assistant", content: "Titre de test" } });
       return json({ message: { role: "assistant", content: "## Résumé\n- Conversation de test compactée." } });
     }
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });

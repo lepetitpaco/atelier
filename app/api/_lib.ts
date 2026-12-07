@@ -1,4 +1,4 @@
-/** Petits utilitaires communs aux routes. */
+/** Small helpers shared by the routes. */
 export const json = (data: unknown, status = 200) => Response.json(data, { status });
 export const fail = (message: string, status = 400) => Response.json({ error: message }, { status });
 
@@ -10,7 +10,7 @@ export async function body<T>(req: Request): Promise<Partial<T>> {
   }
 }
 
-/** Nom de modèle Ollama acceptable (ex. qwen3.5:9b, hf.co/user/repo:Q4_K_M). */
+/** Acceptable Ollama model name (e.g. qwen3.5:9b, hf.co/user/repo:Q4_K_M). */
 export const isModelName = (s: unknown): s is string => typeof s === "string" && s.length <= 200 && /^[a-zA-Z0-9][\w.\-/:]*$/.test(s);
 
 export function ndjsonResponse(gen: (send: (obj: unknown) => void) => Promise<void>): Response {
@@ -21,7 +21,7 @@ export function ndjsonResponse(gen: (send: (obj: unknown) => void) => Promise<vo
         try {
           controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
         } catch {
-          /* client parti */
+          /* client gone */
         }
       };
       try {
@@ -32,7 +32,7 @@ export function ndjsonResponse(gen: (send: (obj: unknown) => void) => Promise<vo
         try {
           controller.close();
         } catch {
-          /* déjà fermé */
+          /* already closed */
         }
       }
     },

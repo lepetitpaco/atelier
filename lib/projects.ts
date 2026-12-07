@@ -1,7 +1,7 @@
 /**
- * Projets (façon Claude Projects) : instructions propres, fichiers de référence, mémoire et
- * conversations regroupées. Les fichiers sont découpés et vectorisés : petits = injectés en entier,
- * gros = seuls les passages pertinents pour le message sont injectés.
+ * Projects (like Claude Projects): their own instructions, reference files, memory and
+ * grouped conversations. Files are chunked and embedded: small = injected in full,
+ * big = only the passages relevant to the message are injected.
  */
 import { db, newId, now } from "./db";
 import { embedOne, embedTexts } from "./embeddings";
@@ -22,7 +22,7 @@ export type Project = {
 export type ProjectFile = { id: number; project_id: string; name: string; size: number; created_at: string };
 
 export const PROJECT_COLORS = ["amber", "cyan", "magenta", "lime", "violet", "red"] as const;
-/** Sous ce total, tous les fichiers du projet sont donnés en entier au modèle. */
+/** Under this total, all the project's files are given in full to the model. */
 export const INLINE_FILES_MAX_CHARS = 12_000;
 export const FILE_MAX_CHARS = 400_000;
 
@@ -67,7 +67,7 @@ export function updateProject(id: string, patch: Partial<Pick<Project, "name" | 
   return getProject(id);
 }
 
-/** Supprime le projet et ses fichiers ; les conversations restent (hors projet). */
+/** Deletes the project and its files; the conversations stay (outside any project). */
 export function deleteProject(id: string): boolean {
   return db().prepare(`DELETE FROM projects WHERE id = ?`).run(id).changes > 0;
 }
@@ -78,7 +78,7 @@ export function listFiles(projectId: string): ProjectFile[] {
     .all(projectId) as ProjectFile[];
 }
 
-/** Découpe un texte en morceaux d'environ `size` caractères, sur des frontières de paragraphe. Pure, testée. */
+/** Splits a text into chunks of about `size` characters, on paragraph boundaries. Pure, tested. */
 export function chunkText(text: string, size = 1400, overlap = 200): string[] {
   const t = text.replace(/\r\n/g, "\n").trim();
   if (!t) return [];
@@ -106,7 +106,7 @@ export function chunkText(text: string, size = 1400, overlap = 200): string[] {
 }
 
 export async function addFile(projectId: string, name: string, content: string): Promise<ProjectFile> {
-  if (!getProject(projectId)) throw new Error("Projet introuvable");
+  if (!getProject(projectId)) throw new Error("Project not found");
   const text = content.slice(0, FILE_MAX_CHARS);
   if (!text.trim()) throw new Error("Fichier vide ou illisible");
   const info = db()
@@ -125,7 +125,7 @@ export function deleteFile(projectId: string, fileId: number): boolean {
   return db().prepare(`DELETE FROM project_files WHERE id = ? AND project_id = ?`).run(fileId, projectId).changes > 0;
 }
 
-/** Bloc de connaissances du projet pour ce message. */
+/** The project's knowledge block for this message. */
 export async function projectKnowledge(projectId: string, query: string): Promise<{ text: string; sources: string[] }> {
   const files = db().prepare(`SELECT name, content FROM project_files WHERE project_id = ? ORDER BY name`).all(projectId) as Array<{
     name: string;
@@ -135,7 +135,7 @@ export async function projectKnowledge(projectId: string, query: string): Promis
   const total = files.reduce((n, f) => n + f.content.length, 0);
   if (total <= INLINE_FILES_MAX_CHARS) {
     return {
-      text: files.map((f) => `<fichier nom="${f.name}">\n${f.content}\n</fichier>`).join("\n\n"),
+      text: files.map((f) => `<file name="${f.name}">\n${f.content}\n</file>`).join("\n\n"),
       sources: files.map((f) => f.name),
     };
   }
@@ -145,7 +145,7 @@ export async function projectKnowledge(projectId: string, query: string): Promis
     .all(projectId) as Array<{ content: string; embedding: Buffer | null; name: string }>;
   const picked = vec ? topK(rows, vec, 6, 0.3) : rows.slice(0, 4).map(({ embedding: _e, ...r }) => ({ ...r, score: 0 }));
   return {
-    text: picked.map((c) => `<extrait fichier="${c.name}">\n${c.content}\n</extrait>`).join("\n\n"),
+    text: picked.map((c) => `<excerpt file="${c.name}">\n${c.content}\n</excerpt>`).join("\n\n"),
     sources: [...new Set(picked.map((c) => c.name))],
   };
 }

@@ -2,7 +2,7 @@
   "name": "atelier",
   "version": "1.0.0",
   "private": true,
-  "description": "Atelier — assistant IA 100 % local (Ollama + SQLite, un seul container), interface custom",
+  "description": "Atelier — a 100 % local AI assistant (Ollama + SQLite, one container) with its own web interface",
   "scripts": {
     "dev": "next dev -H 0.0.0.0",
     "prebuild": "node -e \"require('fs').copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.min.mjs')\"",

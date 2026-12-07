@@ -1,4 +1,4 @@
-/** Client Ollama (API native) : chat en stream, embeddings, modèles, téléchargement, GPU. */
+/** Ollama client (native API): streamed chat, embeddings, models, downloads, GPU. */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { config } from "./config";
@@ -87,7 +87,7 @@ export async function* chatStream(opts: {
   }
 }
 
-/** Appel non streamé (titres, mémoire, compactage). */
+/** Non-streamed call (titles, memory, compaction). */
 export async function chatOnce(opts: {
   model: string;
   messages: OllamaMessage[];
@@ -127,7 +127,7 @@ export async function embed(inputs: string[]): Promise<number[][]> {
   return (JSON.parse(txt) as { embeddings: number[][] }).embeddings;
 }
 
-// ── Modèles ──────────────────────────────────────────────────────────────────
+// ── Models ───────────────────────────────────────────────────────────────────
 
 export type InstalledModel = {
   name: string;
@@ -166,15 +166,15 @@ export async function listLoaded(): Promise<LoadedModel[]> {
   }));
 }
 
-/** `qwen3.5:9b` et `qwen3.5:9b` installé sous `qwen3.5:9b` ; `embeddinggemma` = `embeddinggemma:latest`. Pur, testé. */
+/** `qwen3.5:9b` and `qwen3.5:9b` installed as `qwen3.5:9b`; `embeddinggemma` = `embeddinggemma:latest`. Pure, tested. */
 export function sameModel(a: string, b: string): boolean {
   const norm = (s: string) => (s.includes(":") ? s : `${s}:latest`).toLowerCase();
   return norm(a) === norm(b);
 }
 
 /**
- * Le modèle voit-il les images (#28) ? Demandé à Ollama (`capabilities` de /api/show), gardé en cache.
- * Modèle absent ou Ollama injoignable : false (on annonce les images en texte plutôt que d'échouer).
+ * Does the model see images (#28)? Asked to Ollama (`capabilities` from /api/show), cached.
+ * Model missing or Ollama unreachable: false (images are mentioned in text rather than failing).
  */
 const visionCache = new Map<string, boolean>();
 export async function modelSeesImages(model: string): Promise<boolean> {
@@ -215,7 +215,7 @@ export async function deleteModel(name: string): Promise<void> {
   if (!res.ok) throw new Error(parseOllamaError(await res.text()) || `Ollama ${res.status}`);
 }
 
-/** Charge un modèle en mémoire sans rien générer (réponse instantanée au premier message). */
+/** Loads a model into memory without generating anything (instant answer to the first message). */
 export async function preload(name: string, numCtx = config.contextTokens, signal?: AbortSignal): Promise<void> {
   const timeout = AbortSignal.timeout(300_000);
   const res = await fetch(`${config.ollamaUrl}/api/generate`, {
@@ -228,7 +228,7 @@ export async function preload(name: string, numCtx = config.contextTokens, signa
   await res.text();
 }
 
-/** Libère la VRAM occupée par un modèle (keep_alive: 0). Les modèles d'embeddings passent par /api/embed. */
+/** Frees the VRAM used by a model (keep_alive: 0). Embedding models go through /api/embed. */
 export async function unload(name: string): Promise<void> {
   const post = (path: string, payload: object) =>
     fetch(`${config.ollamaUrl}${path}`, {
@@ -248,7 +248,7 @@ export type GpuInfo = { name: string; vramTotalMb: number; vramUsedMb: number; u
 
 const run = promisify(execFile);
 
-/** Lit nvidia-smi (présent dans le container quand le GPU est passé). null = pas de GPU visible. */
+/** Reads nvidia-smi (present in the container when the GPU is passed through). null = no visible GPU. */
 export async function gpuInfo(): Promise<GpuInfo | null> {
   try {
     const { stdout } = await run(
@@ -263,8 +263,8 @@ export async function gpuInfo(): Promise<GpuInfo | null> {
 }
 
 /**
- * Mac (#20) : pas de nvidia-smi. Puce et mémoire unifiée notées par make setup (.env) ; part
- * utilisable par le GPU ~70 % ; mémoire utilisée = ce qu'occupent les modèles chargés (/api/ps).
+ * Mac (#20): no nvidia-smi. Chip and unified memory noted by make setup (.env); share
+ * usable by the GPU ~70 %; memory used = what the loaded models take (/api/ps).
  */
 async function appleGpuInfo(): Promise<GpuInfo | null> {
   if (process.env.ATELIER_GPU !== "apple") return null;

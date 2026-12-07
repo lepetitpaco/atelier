@@ -6,12 +6,12 @@ export const dynamic = "force-dynamic";
 
 const presetList = () => PRESETS.map(({ id, label, labelEn, gpu, examples }) => ({ id, label, labelEn, gpu, examples }));
 
-/** GET → profil matériel (#18) + liste des presets (pour le sélecteur des réglages). */
+/** GET → hardware profile (#18) + list of presets (for the settings picker). */
 export async function GET() {
   return json({ profile: currentProfile() ?? (await initProfile()), presets: presetList() });
 }
 
-/** POST { preset: id | null } → impose un preset (null = celui de la machine). */
+/** POST { preset: id | null } → forces a preset (null = the machine's own). */
 export async function POST(request: Request) {
   const { preset } = await body<{ preset: string | null }>(request);
   try {

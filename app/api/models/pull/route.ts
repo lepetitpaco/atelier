@@ -4,19 +4,19 @@ import { body, fail, isModelName, json, ndjsonResponse } from "../../_lib";
 export const dynamic = "force-dynamic";
 export const maxDuration = 7200;
 
-/** GET → téléchargements connus du serveur (en cours, terminés ou en erreur depuis le démarrage). */
+/** GET → downloads known to the server (in progress, finished or failed since startup). */
 export async function GET() {
   return json({ pulls: listPulls() });
 }
 
 /**
- * POST { name } → lance le téléchargement (ou se rattache à celui en cours) et renvoie un flux NDJSON
- * de progression { type, status, total, completed, percent }. Le téléchargement est géré par le
- * serveur : fermer l'onglet ne l'arrête pas, et il reprend tout seul après un redémarrage.
+ * POST { name } → starts the download (or reattaches to the one in progress) and returns an NDJSON
+ * progress stream { type, status, total, completed, percent }. The download is handled by the
+ * server: closing the tab does not stop it, and it resumes on its own after a restart.
  */
 export async function POST(request: Request) {
   const { name } = await body<{ name: string }>(request);
-  if (!isModelName(name)) return fail("Nom de modèle invalide");
+  if (!isModelName(name)) return fail("Invalid model name");
   startPull(name);
   return ndjsonResponse(
     (send) =>

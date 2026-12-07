@@ -1,9 +1,9 @@
 /**
- * Détection du matériel au démarrage (#18), pour choisir le profil de modèles (lib/profiles.ts).
- * Priorité aux valeurs écrites par `make setup` dans .env (ATELIER_GPU, ATELIER_HW_*) : sur Mac,
- * le container ne voit ni la puce ni la mémoire de la machine (Ollama tourne à côté, #20).
- * Sinon : nvidia-smi pour la VRAM, /proc/meminfo pour la RAM vue du container (limite WSL/Docker).
- * L'utilisateur peut imposer un autre preset depuis les réglages (settings.profilePreset).
+ * Hardware detection at startup (#18), to pick the model profile (lib/profiles.ts).
+ * Values written by `make setup` in .env (ATELIER_GPU, ATELIER_HW_*) take priority: on Mac,
+ * the container sees neither the machine's chip nor its memory (Ollama runs alongside, #20).
+ * Otherwise: nvidia-smi for VRAM, /proc/meminfo for RAM as seen by the container (WSL/Docker limit).
+ * The user can force another preset from the settings (settings.profilePreset).
  */
 import { readFile } from "node:fs/promises";
 import { getSetting, setSetting } from "./db";
@@ -33,16 +33,16 @@ export async function detectHardware(): Promise<Hardware> {
 
 const g = globalThis as unknown as { __atelierProfile?: Profile; __atelierHardware?: Hardware };
 
-/** Profil en cours (calculé au démarrage) ; null tant qu'il ne l'est pas. */
+/** Current profile (computed at startup); null until it is. */
 export const currentProfile = (): Profile | null => g.__atelierProfile ?? null;
 
-/** Preset imposé dans les réglages (null = celui de la machine). */
+/** Preset forced in the settings (null = the machine's own). */
 export const forcedPreset = (): string | null => {
   const id = getSetting<string | null>("profilePreset", null);
   return id && PRESETS.some((p) => p.id === id) ? id : null;
 };
 
-/** (Re)calcule le profil : matériel détecté une fois, preset imposé éventuel. */
+/** (Re)computes the profile: hardware detected once, optional forced preset. */
 export async function initProfile(): Promise<Profile> {
   g.__atelierHardware ??= await detectHardware();
   const p = chooseProfile(g.__atelierHardware, forcedPreset() ?? undefined);
@@ -52,9 +52,9 @@ export async function initProfile(): Promise<Profile> {
   return p;
 }
 
-/** Impose un preset (ou revient à celui de la machine avec null), puis recalcule. */
+/** Forces a preset (or goes back to the machine's with null), then recomputes. */
 export async function setPreset(id: string | null): Promise<Profile> {
-  if (id && !PRESETS.some((p) => p.id === id)) throw new Error("Preset inconnu");
+  if (id && !PRESETS.some((p) => p.id === id)) throw new Error("Unknown preset");
   setSetting("profilePreset", id);
   return initProfile();
 }

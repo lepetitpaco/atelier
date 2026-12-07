@@ -20,8 +20,8 @@ const FIT_ORDER: Record<MachineFit, number> = { whole: 0, spill: 1, slow: 2, "to
 const FILTERS: Capability[] = ["code", "thinking", "vision"];
 
 /**
- * Page Réglages (#24) : tout ce qui se règle, en onglets (Ta machine, Modes, Modèles, Général).
- * L'onglet est dans l'adresse (?tab=models) : on peut y revenir ou y envoyer quelqu'un.
+ * Settings page (#24): everything configurable, in tabs (Your machine, Modes, Models, General).
+ * The tab is in the URL (?tab=models): you can come back to it or send someone there.
  */
 export function SettingsPage() {
   const { t, lang, setLang } = useT();
@@ -97,7 +97,7 @@ export function SettingsPage() {
   );
 }
 
-/** Modèle de chaque mode (par défaut celui du profil), réflexion, retour aux choix recommandés. */
+/** Each mode's model (the profile's by default), thinking, back to the recommended choices. */
 function ModesTab({ m }: { m: ModelsState }) {
   const { t, lang } = useT();
   const info = m.info!;
@@ -116,12 +116,12 @@ function ModesTab({ m }: { m: ModelsState }) {
       <div className="modes-table">
         {info.modes.map((mode: Mode) => {
           const Icon = MODE_ICONS[mode.icon];
-          // Recommander et rendre le choix clair (#27) : le recommandé pour la machine, puis ceux suggérés pour
-          // ce mode, puis tout le reste. Chacun choisit ; rien n'est retiré de la liste.
+          // Recommend and make the choice clear (#27): the recommended one for the machine, then those suggested for
+          // this mode, then everything else. Everyone chooses; nothing is removed from the list.
           const rec = info.profile?.modes[mode.id as keyof NonNullable<typeof info.profile>["modes"]];
           const chat = info.catalog.filter((c) => !c.caps.includes("embed"));
           const label = (id: string) => chat.find((c) => sameName(c.id, id))?.label ?? id;
-          // Suggérés ET raisonnables sur cette machine : ni trop gros, ni très lents, ni plus faibles que le modèle du quotidien.
+          // Suggested AND reasonable on this machine: not too big, not very slow, not weaker than the everyday model.
           const dailyGb = info.profile ? (chat.find((c) => sameName(c.id, info.profile!.daily))?.sizeGb ?? 0) : 0;
           const suggestedIds = chat
             .filter((c) => c.suggested?.includes(mode.id) && (c.machineFit === "whole" || c.machineFit === "spill") && c.sizeGb >= dailyGb && !(rec && sameName(c.id, rec)))
@@ -164,9 +164,9 @@ function ModesTab({ m }: { m: ModelsState }) {
 }
 
 /**
- * Onglet Modèles (#26), organisé autour de ce qu'il y a à faire : ce qui sert, ce qui manque, ce qui ne sert
- * plus (avec la place libérée), puis en option d'autres modèles. Le modèle d'indexation n'y figure pas :
- * il ne discute pas, il est dans Ta machine.
+ * Models tab (#26), organized around what there is to do: what is used, what is missing, what is no longer
+ * used (with the space freed), then optional other models. The indexing model is not listed there:
+ * it does not chat, it lives in Your machine.
  */
 function ModelsTab({ m }: { m: ModelsState }) {
   const { t, tp, lang } = useT();
@@ -184,9 +184,9 @@ function ModelsTab({ m }: { m: ModelsState }) {
   const pullingMissing = plan.missing.some((u) => m.pulls[u.id] && !m.pulls[u.id].done && !m.pulls[u.id].error);
   const unusedBytes = plan.unused.reduce((n, u) => n + u.bytes, 0);
 
-  // Essayer d'autres modèles : par défaut seulement les vraies alternatives, celles qui passent sur la machine
-  // et ne sont pas plus petites que le modèle du quotidien (un plus petit ne ferait pas mieux).
-  // Les plus petits et les trop gros restent accessibles derrière « Voir aussi… ».
+  // Try other models: by default only real alternatives, those that fit the machine
+  // and are not smaller than the everyday model (a smaller one would not do better).
+  // Smaller and too-big ones stay reachable behind "See also…".
   const dailySize = (p && entry(p.daily)?.sizeGb) ?? 0;
   const isAlternative = (c: CatalogEntry) => c.machineFit !== "too-big" && c.sizeGb >= dailySize;
   const othersAll = info.catalog.filter((c) => !c.installed && !needed(c.id) && !c.caps.includes("embed"));
@@ -194,7 +194,7 @@ function ModelsTab({ m }: { m: ModelsState }) {
   const others = othersAll
     .filter((c) => showAllOthers || isAlternative(c))
     .filter((c) => !filter || c.caps.includes(filter))
-    .sort((a, b) => Number(isAlternative(b)) - Number(isAlternative(a)) || FIT_ORDER[a.machineFit ?? "too-big"] - FIT_ORDER[b.machineFit ?? "too-big"] || b.sizeGb - a.sizeGb); // à étiquette égale, le plus gros (le plus capable) d'abord
+    .sort((a, b) => Number(isAlternative(b)) - Number(isAlternative(a)) || FIT_ORDER[a.machineFit ?? "too-big"] - FIT_ORDER[b.machineFit ?? "too-big"] || b.sizeGb - a.sizeGb); // same label: the biggest (most capable) first
   const othersTotal = othersAll.length - hiddenCount;
   const pct = lang === "fr" ? " %" : "%";
 
@@ -247,7 +247,7 @@ function ModelsTab({ m }: { m: ModelsState }) {
             className="btn btn-primary"
             disabled={pullingMissing}
             onClick={async () => {
-              for (const u of plan.missing) await m.pull(u.id); // l'un après l'autre
+              for (const u of plan.missing) await m.pull(u.id); // one after another
             }}
           >
             <Download size={15} /> {pullingMissing ? t("pack.downloading") : t("pack.download", { size: missingGb.toFixed(0) })}

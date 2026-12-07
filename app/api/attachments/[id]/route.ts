@@ -3,7 +3,7 @@ import { fail } from "../../_lib";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** GET /api/attachments/:id → l'image jointe à un message (#28). */
+/** GET /api/attachments/:id → the image attached to a message (#28). */
 export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const file = /^\d+$/.test(id) ? getAttachment(Number(id)) : undefined;

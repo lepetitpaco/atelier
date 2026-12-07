@@ -1,6 +1,6 @@
 /**
- * Chemins liés : base (tables links / link_chunks), lecture sur le disque et indexation.
- * Les règles de chemin et de sécurité sont dans lib/links.ts (pures, testées).
+ * Linked paths: database (links / link_chunks tables), disk reads and indexing.
+ * Path and safety rules are in lib/links.ts (pure, tested).
  */
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path/posix";
@@ -34,7 +34,7 @@ export type Link = {
   skipped: number;
   indexed_at: string | null;
   created_at: string;
-  /** Chemin Windows, pour l'affichage. */
+  /** Windows path, for display. */
   display: string;
 };
 
@@ -49,7 +49,7 @@ export function listLinks(owner: { conversationId?: string | null; projectId?: s
   return (rows as Omit<Link, "display">[]).map(withDisplay);
 }
 
-/** Tout ce qui est lié pour une réponse : la conversation et son projet. */
+/** Everything linked for an answer: the conversation and its project. */
 export function linksFor(conversationId: string, projectId: string | null): Link[] {
   return [...listLinks({ conversationId }), ...(projectId ? listLinks({ projectId }) : [])];
 }
@@ -61,7 +61,7 @@ export function getLink(id: number): Link | null {
 
 export class LinkError extends Error {}
 
-/** Vérifie qu'un chemin peut être lié (existe, monté, pas sensible), sans rien enregistrer. */
+/** Checks that a path can be linked (exists, mounted, not sensitive), without saving anything. */
 export async function checkPath(input: string): Promise<{ path: string; kind: "file" | "dir"; display: string }> {
   const p = toContainerPath(input);
   if (!p) throw new LinkError(`Chemin invalide : « ${input} ». Donne un chemin complet, par exemple F:\\dev\\monprojet.`);
@@ -79,7 +79,7 @@ export async function checkPath(input: string): Promise<{ path: string; kind: "f
   return { path: real, kind, display: toHostPath(real) };
 }
 
-/** Vérifie et enregistre un chemin, puis lance son indexation en fond. */
+/** Checks and saves a path, then starts indexing it in the background. */
 export async function addLink(input: string, owner: { conversationId?: string; projectId?: string }): Promise<Link> {
   if (!owner.conversationId === !owner.projectId) throw new LinkError("Lien attaché à une conversation ou à un projet");
   const { path: real, kind } = await checkPath(input);
@@ -97,11 +97,11 @@ export function removeLink(id: number): boolean {
   return db().prepare(`DELETE FROM links WHERE id = ?`).run(id).changes > 0;
 }
 
-// ── Parcours du disque ─────────────────────────────────────────────────────────
+// ── Disk walk ──────────────────────────────────────────────────────────────────
 
 type FileEntry = { abs: string; rel: string; size: number; mtimeMs: number };
 
-/** Fichiers texte lisibles d'un lien (dossiers ignorés, sensibles, binaires et .gitignore écartés). */
+/** Readable text files of a link (ignored folders, sensitive, binary and .gitignore'd files left out). */
 async function walk(link: Pick<Link, "path" | "kind">): Promise<{ files: FileEntry[]; skipped: number; truncated: boolean }> {
   if (link.kind === "file") {
     const st = await stat(link.path);
@@ -139,12 +139,12 @@ async function walk(link: Pick<Link, "path" | "kind">): Promise<{ files: FileEnt
   return { files, skipped, truncated };
 }
 
-// ── Indexation ────────────────────────────────────────────────────────────────
+// ── Indexing ──────────────────────────────────────────────────────────────────
 
 const g = globalThis as unknown as { __atelierLinkSync?: Map<number, Promise<void>> };
 const syncing = (g.__atelierLinkSync ??= new Map());
 
-/** (Ré)indexe un lien : seuls les fichiers nouveaux ou modifiés sont relus et vectorisés. */
+/** (Re)indexes a link: only new or changed files are reread and embedded. */
 export function syncLink(id: number): Promise<void> {
   const running = syncing.get(id);
   if (running) return running;
@@ -187,7 +187,7 @@ export function syncLink(id: number): Promise<void> {
         })();
       }
       const counts = d.prepare(`SELECT count(DISTINCT rel_path) AS files, count(*) AS chunks FROM link_chunks WHERE link_id = ?`).get(id) as { files: number; chunks: number };
-      const note = truncated || tooBig ? `Dossier très gros : seule une partie est indexée (${counts.files} fichiers). Lie un sous-dossier plus précis.` : null;
+      const note = truncated || tooBig ? `Very large folder: only part of it is indexed (${counts.files} files). Link a more specific subfolder.` : null;
       d.prepare(`UPDATE links SET status = 'ready', error = ?, file_count = ?, chunk_count = ?, skipped = ?, indexed_at = ? WHERE id = ?`).run(
         note,
         counts.files,
@@ -204,20 +204,20 @@ export function syncLink(id: number): Promise<void> {
   return job;
 }
 
-/** À chaque message : resynchronise en fond les liens indexés il y a plus d'une minute. */
+/** On each message: resyncs in the background the links indexed more than a minute ago. */
 export function refreshStale(links: Link[]) {
   const limit = Date.now() - 60_000;
   for (const l of links) if (!syncing.has(l.id) && (!l.indexed_at || Date.parse(l.indexed_at) < limit)) void syncLink(l.id);
 }
 
-// ── Accès pour le modèle ─────────────────────────────────────────────────────
+// ── Access for the model ─────────────────────────────────────────────────────
 
 /**
- * Chemin demandé par le modèle (Windows, /host/…, ou relatif à un dossier lié) → chemin réel
- * autorisé, ou une erreur lisible. Liens symboliques résolus avant le contrôle.
+ * Path requested by the model (Windows, /host/…, or relative to a linked folder) → allowed real
+ * path, or a readable error. Symbolic links are resolved before the check.
  */
 export async function resolveAllowed(requested: string, links: Link[]): Promise<{ path: string; link: Link } | { error: string }> {
-  if (!links.length) return { error: "Aucun fichier ni dossier n'est lié à cette conversation." };
+  if (!links.length) return { error: "No file or folder is linked to this conversation." };
   const req = requested.trim();
   const candidates: string[] = [];
   const abs = toContainerPath(req);
@@ -225,17 +225,17 @@ export async function resolveAllowed(requested: string, links: Link[]): Promise<
   else if (req && !req.split(/[\\/]/).includes("..")) {
     for (const l of links) if (l.kind === "dir") candidates.push(path.join(l.path, req.replace(/\\/g, "/").replace(/^\.?\//, "")));
   }
-  if (!candidates.length) return { error: `Chemin invalide : « ${requested} »` };
+  if (!candidates.length) return { error: `Invalid path: "${requested}"` };
   for (const c of candidates) {
     const real = await realpath(c).catch(() => null);
     if (!real) continue;
     const link = links.find((l) => isWithin(real, l.path));
-    if (!link) return { error: `Pas accès : ${toHostPath(real)} n'est pas dans un chemin lié.` };
+    if (!link) return { error: `No access: ${toHostPath(real)} is not inside a linked path.` };
     const s = isSensitive(real);
-    if (s) return { error: `Refusé : « ${s} » est un emplacement sensible.` };
+    if (s) return { error: `Refused: "${s}" is a sensitive location.` };
     return { path: real, link };
   }
-  return { error: `Introuvable dans les chemins liés : « ${requested} »` };
+  return { error: `Not found in the linked paths: "${requested}"` };
 }
 
 export async function listTree(dir: string, depth: number): Promise<string> {
@@ -252,7 +252,7 @@ export async function listTree(dir: string, depth: number): Promise<string> {
       const indent = "  ".repeat(level);
       if (e.isDirectory()) {
         if (isIgnoredDir(e.name)) {
-          lines.push(`${indent}${e.name}/ (ignoré)`);
+          lines.push(`${indent}${e.name}/ (ignored)`);
           count++;
           continue;
         }
@@ -261,22 +261,22 @@ export async function listTree(dir: string, depth: number): Promise<string> {
         if (level + 1 < depth) await visit(abs, level + 1);
       } else if (e.isFile()) {
         const st = await stat(abs).catch(() => null);
-        lines.push(`${indent}${e.name}${st ? ` (${st.size < 1024 ? `${st.size} o` : `${Math.round(st.size / 1024)} Ko`})` : ""}`);
+        lines.push(`${indent}${e.name}${st ? ` (${st.size < 1024 ? `${st.size} B` : `${Math.round(st.size / 1024)} KB`})` : ""}`);
         count++;
       }
     }
   };
   await visit(dir, 0);
-  if (count >= LIMITS.listMaxEntries) lines.push(`… (liste coupée à ${LIMITS.listMaxEntries} entrées, précise un sous-dossier)`);
-  return lines.join("\n") || "(dossier vide)";
+  if (count >= LIMITS.listMaxEntries) lines.push(`… (list cut at ${LIMITS.listMaxEntries} entries, pick a subfolder)`);
+  return lines.join("\n") || "(empty folder)";
 }
 
 export async function readLines(file: string, start?: number, end?: number): Promise<{ text: string; total: number; from: number; to: number; cut: boolean }> {
   const st = await stat(file);
-  if (st.isDirectory()) throw new Error("C'est un dossier : utilise list_files.");
-  if (isBinaryName(file) || st.size > LIMITS.maxFileBytes) throw new Error("Fichier binaire ou de plus d'1 Mo : non lisible.");
+  if (st.isDirectory()) throw new Error("This is a folder: use list_files.");
+  if (isBinaryName(file) || st.size > LIMITS.maxFileBytes) throw new Error("Binary file or larger than 1 MB: not readable.");
   const buf = await readFile(file);
-  if (looksBinary(buf)) throw new Error("Fichier binaire : non lisible.");
+  if (looksBinary(buf)) throw new Error("Binary file: not readable.");
   const all = buf.toString("utf8").split(/\r?\n/);
   const from = Math.max(1, start ?? 1);
   let to = Math.min(all.length, end ?? from + LIMITS.readMaxLines - 1, from + LIMITS.readMaxLines - 1);
@@ -292,7 +292,7 @@ export async function readLines(file: string, start?: number, end?: number): Pro
   return { text, total: all.length, from, to, cut };
 }
 
-/** Recherche dans les fichiers indexés : par le sens et par mot (chemin ou contenu). */
+/** Search in the indexed files: by meaning and by word (path or content). */
 export async function searchLinked(query: string, links: Link[], limit = 8): Promise<{ rel: string; link: Link; content: string; score: number }[]> {
   if (!links.length) return [];
   const ids = links.map((l) => l.id);
@@ -321,29 +321,29 @@ export async function searchLinked(query: string, links: Link[], limit = 8): Pro
   return [...out.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-/** Bloc du prompt système : ce qui est lié, plus les passages utiles pour ce message. */
+/** System prompt block: what is linked, plus the useful passages for this message. */
 export async function linkedContext(links: Link[], query: string): Promise<string> {
   if (!links.length) return "";
   const list = links
     .map((l) => {
-      const state = l.status === "ready" ? `${l.file_count} fichier(s) indexé(s)` : l.status === "error" ? `erreur : ${l.error}` : "indexation en cours";
-      return `- ${l.display} (${l.kind === "dir" ? "dossier" : "fichier"}, ${state})`;
+      const state = l.status === "ready" ? `${l.file_count} file(s) indexed` : l.status === "error" ? `error: ${l.error}` : "indexing in progress";
+      return `- ${l.display} (${l.kind === "dir" ? "folder" : "file"}, ${state})`;
     })
     .join("\n");
   let body = "";
-  // Un seul petit fichier : donné en entier
+  // A single small file: given in full
   if (links.length === 1 && links[0].kind === "file") {
     const r = await readLines(links[0].path).catch(() => null);
-    if (r && !r.cut && r.text.length <= 12_000) body = `<fichier chemin="${links[0].display}">\n${r.text}\n</fichier>`;
+    if (r && !r.cut && r.text.length <= 12_000) body = `<file path="${links[0].display}">\n${r.text}\n</file>`;
   }
   if (!body && query.trim()) {
     const hits = await searchLinked(query, links, 6).catch(() => []);
-    body = hits.map((h) => `<extrait chemin="${toHostPath(path.join(h.link.kind === "dir" ? h.link.path : path.dirname(h.link.path), h.rel))}">\n${h.content}\n</extrait>`).join("\n\n");
+    body = hits.map((h) => `<excerpt path="${toHostPath(path.join(h.link.kind === "dir" ? h.link.path : path.dirname(h.link.path), h.rel))}">\n${h.content}\n</excerpt>`).join("\n\n");
   }
   return [
-    "## Fichiers et dossiers liés (lecture seule, sur la machine de l'utilisateur)",
+    "## Linked files and folders (read-only, on the user's machine)",
     list,
-    "Tu peux les explorer avec list_files, read_file (numéros de ligne) et search_files. Cherche d'abord avec search_files, puis lis seulement les fichiers utiles (6 au plus par étape). Lis un fichier avant d'affirmer quoi que ce soit sur son contenu, et cite son chemin.",
+    "You can explore them with list_files, read_file (line numbers) and search_files. Search first with search_files, then read only the useful files (at most 6 per step). Read a file before claiming anything about its contents, and cite its path.",
     body,
   ]
     .filter(Boolean)

@@ -1,19 +1,19 @@
 /**
- * Réponses en tâche de fond (#9) : une génération ne dépend plus de l'onglet qui l'a lancée.
- * Changer de conversation, recharger ou fermer la page ne fait que cesser de la suivre ; seul le
- * bouton Stop (stopRun dans lib/agent.ts) l'arrête. Les évènements sont gardés en mémoire le temps
- * de la réponse, pour qu'un onglet puisse s'y rattacher (GET /api/chat?conversationId=…).
+ * Background replies (#9): a generation no longer depends on the tab that started it.
+ * Switching conversation, reloading or closing the page only stops following it; only the
+ * Stop button (stopRun in lib/agent.ts) stops it. Events are kept in memory for the duration
+ * of the reply, so a tab can reattach to it (GET /api/chat?conversationId=…).
  */
 import { runChat } from "./agent";
 import type { ChatRequest, StreamEvent } from "./types";
 
-type Listener = (e: StreamEvent | null) => void; // null = fin
+type Listener = (e: StreamEvent | null) => void; // null = end
 type Job = { conversationId: string | null; events: StreamEvent[]; listeners: Set<Listener>; done: boolean };
 
 const g = globalThis as unknown as { __atelierJobs?: Map<string, Job> };
 const jobs = (g.__atelierJobs ??= new Map());
 
-/** Lance une réponse sur le serveur ; elle continue même si plus personne ne la suit. */
+/** Starts a reply on the server; it keeps going even if nobody follows it anymore. */
 export function startJob(req: ChatRequest): Job {
   const job: Job = { conversationId: req.conversationId ?? null, events: [], listeners: new Set(), done: false };
   if (job.conversationId) jobs.set(job.conversationId, job);
@@ -21,7 +21,7 @@ export function startJob(req: ChatRequest): Job {
     if (e) job.events.push(e);
     for (const l of job.listeners) l(e);
   };
-  // Signal jamais déclenché : la génération ne s'arrête plus quand le client se déconnecte
+  // Signal never fired: the generation no longer stops when the client disconnects
   const detached = new AbortController().signal;
   void (async () => {
     try {
@@ -37,7 +37,7 @@ export function startJob(req: ChatRequest): Job {
     } finally {
       job.done = true;
       emit(null);
-      // Gardé un instant pour un onglet qui se rattacherait juste à la fin
+      // Kept for a moment for a tab that reattaches right at the end
       const id = job.conversationId;
       setTimeout(() => {
         if (id && jobs.get(id) === job) jobs.delete(id);
@@ -47,13 +47,13 @@ export function startJob(req: ChatRequest): Job {
   return job;
 }
 
-/** Réponse en cours pour cette conversation, s'il y en a une. */
+/** Reply in progress for this conversation, if any. */
 export function jobFor(conversationId: string): Job | null {
   const j = jobs.get(conversationId);
   return j && !j.done ? j : null;
 }
 
-/** Suit une réponse : ce qui a déjà été produit, puis la suite, jusqu'à la fin ou la déconnexion. */
+/** Follows a reply: what was already produced, then the rest, until the end or disconnection. */
 export function follow(job: Job, send: (e: StreamEvent) => void, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     for (const e of job.events) send(e);

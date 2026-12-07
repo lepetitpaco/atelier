@@ -6,7 +6,7 @@ import type { ContextInfo } from "@/lib/types";
 import { api, formatTokens } from "@/lib/client";
 import { useT } from "./I18n";
 
-/** Jauge de contexte façon Claude : part de la fenêtre utilisée + bouton Compacter. */
+/** Claude-style context gauge: share of the window used + Compact button. */
 export function ContextGauge({
   context,
   conversationId,
@@ -25,7 +25,7 @@ export function ContextGauge({
   const [msg, setMsg] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
-  // Mémoire de travail (#15) : relue à chaque ouverture
+  // Working memory (#15): reloaded on every open
   useEffect(() => {
     if (!open || !conversationId) return setMemo(null);
     api.memo(conversationId).then(setMemo).catch(() => setMemo(null));

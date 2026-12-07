@@ -1,10 +1,10 @@
-/** Embeddings : préfixes propres au modèle + appel sûr (jamais d'exception vers l'appelant). */
+/** Embeddings: model-specific prefixes + safe call (never throws to the caller). */
 import { config } from "./config";
 import { embed } from "./ollama";
 
 export type EmbedKind = "query" | "document";
 
-/** Préfixes de tâche attendus par certains modèles d'embeddings. Pur, testé. */
+/** Task prefixes expected by some embedding models. Pure, tested. */
 export function withTaskPrefix(text: string, kind: EmbedKind, model = config.embedModel): string {
   if (/embeddinggemma/i.test(model)) return kind === "query" ? `task: search result | query: ${text}` : `title: none | text: ${text}`;
   if (/nomic/i.test(model)) return `${kind === "query" ? "search_query" : "search_document"}: ${text}`;

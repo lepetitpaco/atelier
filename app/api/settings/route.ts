@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 const LANGS = ["fr", "en"] as const;
 
-/** GET → réglages de l'interface (#23) : langue (null = celle du navigateur). */
+/** GET → interface settings (#23): language (null = the browser's). */
 export async function GET() {
   return json({ lang: getSetting<string | null>("uiLang", null) });
 }

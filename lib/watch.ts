@@ -1,7 +1,7 @@
 /**
- * Surveillance de la machine et des réponses : état de la RAM (vue du container, donc de la VM
- * WSL), du swap et de la VRAM, et détection des lenteurs anormales par rapport aux habitudes de
- * chaque modèle. Les fonctions de calcul sont pures et testées (lib/pure.test.ts).
+ * Monitoring of the machine and the replies: state of RAM (as seen by the container, so by the
+ * WSL VM), swap and VRAM, and detection of abnormal slowness compared with each model's usual
+ * behavior. The computation functions are pure and tested (lib/pure.test.ts).
  */
 import { readFile } from "node:fs/promises";
 import { gpuInfo } from "./ollama";
@@ -16,7 +16,7 @@ export type SystemSample = {
   gpuTemp?: number;
 };
 
-/** /proc/meminfo → Mo. Pur, testé. */
+/** /proc/meminfo → MB. Pure, tested. */
 export function parseMeminfo(text: string): Pick<SystemSample, "ramTotalMb" | "ramAvailableMb" | "swapUsedMb"> {
   const kb = (key: string) => Number(new RegExp(`^${key}:\\s+(\\d+)`, "m").exec(text)?.[1] ?? 0);
   const mb = (v: number) => Math.round(v / 1024);
@@ -47,7 +47,7 @@ export const median = (xs: number[]): number | undefined => {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 };
 
-/** Habitudes d'un modèle, calculées sur ses dernières réponses réussies. */
+/** A model's usual behavior, computed from its latest successful replies. */
 export type Baseline = { samples: number; tokensPerSecond?: number; gpuPercent?: number; loadMs?: number };
 
 export type RunFacts = {
@@ -61,25 +61,25 @@ export type RunFacts = {
   gpuPercent?: number;
 };
 
-/** Seuils : assez larges pour ne signaler que ce qui sort vraiment de l'ordinaire. */
+/** Thresholds: wide enough to only flag what is truly out of the ordinary. */
 export const WATCH = {
   minSamples: 5,
-  slowRatio: 0.6, // génération < 60 % de l'habitude
-  slowLoadRatio: 2.5, // chargement > 2,5 × l'habitude
+  slowRatio: 0.6, // generation < 60 % of usual
+  slowLoadRatio: 2.5, // load > 2.5 × usual
   minLoadMs: 3000,
-  gpuDropPoints: 15, // part en VRAM qui baisse de plus de 15 points
-  firstTokenMs: 45_000, // premier jeton après 45 s (hors chargement) pour un prompt court
+  gpuDropPoints: 15, // VRAM share dropping by more than 15 points
+  firstTokenMs: 45_000, // first token after 45 s (excluding load) for a short prompt
   shortPromptTokens: 8000,
   lowRamMb: 2048,
   swapMb: 1024,
   hotGpuC: 85,
 };
 
-/** Avertissements pour une réponse. Pur, testé. */
+/** Warnings for a reply. Pure, tested. */
 export function detectAnomalies(run: RunFacts, base: Baseline, sys?: SystemSample): string[] {
   const out: string[] = [];
   const enough = base.samples >= WATCH.minSamples;
-  // Génération : sur une réponse assez longue pour que la mesure ait un sens
+  // Generation: on a reply long enough for the measurement to be meaningful
   if (enough && base.tokensPerSecond && run.tokensPerSecond && (run.outputTokens ?? 0) >= 50 && run.tokensPerSecond < base.tokensPerSecond * WATCH.slowRatio) {
     out.push(`génération lente : ${run.tokensPerSecond} tok/s au lieu de ~${Math.round(base.tokensPerSecond)} d'habitude`);
   }
@@ -98,13 +98,13 @@ export function detectAnomalies(run: RunFacts, base: Baseline, sys?: SystemSampl
   return out;
 }
 
-// Sans drapeau g : .test() ne garde pas d'état entre deux appels
+// Without the g flag: .test() keeps no state between calls
 const CJK = /[぀-ヿ㐀-鿿가-힯]/;
 const CJK_ALL = new RegExp(CJK.source, "g");
 
 /**
- * Caractères chinois/japonais/coréens glissés dans une réponse alors que la question n'en a pas
- * (défaut connu de certains modèles chinois en français). Pur, testé.
+ * Chinese/Japanese/Korean characters slipped into a reply while the question has none
+ * (known flaw of some Chinese models in French). Pure, tested.
  */
 export function scriptLeak(question: string, answer: string): string | null {
   if (CJK.test(question)) return null;
@@ -114,7 +114,7 @@ export function scriptLeak(question: string, answer: string): string | null {
   return `${found.length} caractère(s) chinois/japonais/coréens dans la réponse : « …${answer.slice(Math.max(0, i - 25), i + 10).replace(/\s+/g, " ")}… »`;
 }
 
-/** Avertissements sur l'état de la machine. Pur, testé. */
+/** Warnings about the machine's state. Pure, tested. */
 export function systemWarnings(sys: SystemSample): string[] {
   const out: string[] = [];
   if (sys.ramTotalMb && sys.ramAvailableMb < WATCH.lowRamMb) out.push(`RAM presque pleine dans WSL : ${sys.ramAvailableMb} Mo disponibles`);

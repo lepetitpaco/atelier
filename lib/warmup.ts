@@ -1,7 +1,7 @@
 /**
- * Préchargement au démarrage : le modèle le plus utilisé + le modèle d'embeddings chargés sur le GPU,
- * pour que le premier message parte tout de suite. Un message pour un autre modèle annule le
- * préchargement en cours (sinon il attend derrière, jusqu'à une minute : voir #5).
+ * Preload at startup: the most used model + the embedding model loaded on the GPU,
+ * so the first message goes out right away. A message for another model cancels the
+ * preload in progress (otherwise it waits behind it, up to a minute: see #5).
  */
 import { config } from "./config";
 import { db } from "./db";
@@ -19,7 +19,7 @@ export type WarmupState = {
 
 const g = globalThis as unknown as { __atelierWarmup?: WarmupState; __atelierWarmupRun?: Promise<WarmupState>; __atelierWarmupAbort?: AbortController };
 
-/** Modèle le plus utilisé ces 7 derniers jours (journal d'utilisation), s'il y en a un. */
+/** Most used model over the last 7 days (usage log), if any. */
 function mostUsedModel(): string | null {
   try {
     const rows = db()
@@ -28,7 +28,7 @@ function mostUsedModel(): string | null {
          GROUP BY model ORDER BY count(*) DESC, max(id) DESC`,
       )
       .all() as { model: string }[];
-    // Seulement un modèle encore utilisé par un mode (le profil a pu changer la gamme)
+    // Only a model still used by a mode (the profile may have changed the lineup)
     const inUse = new Set(getModes().map((m) => m.model));
     return rows.find((r) => inUse.has(r.model))?.model ?? null;
   } catch {
@@ -37,14 +37,14 @@ function mostUsedModel(): string | null {
 }
 
 /**
- * WARMUP_MODEL, sinon le modèle du quotidien du profil (il sert Rapide, Polyvalent, Code, Web et la
- * plupart des messages en Auto), sinon le plus utilisé, sinon celui du mode Polyvalent.
+ * WARMUP_MODEL, else the profile's daily model (it serves Rapide, Polyvalent, Code, Web and most
+ * messages in Auto), else the most used one, else the Polyvalent mode's model.
  */
 export const defaultModel = () => config.warmupModel || currentProfile()?.daily || mostUsedModel() || getMode("polyvalent").model;
 
 export const warmupState = (): WarmupState => g.__atelierWarmup ?? { state: "idle", model: defaultModel() };
 
-/** Annule le préchargement en cours s'il concerne un autre modèle que celui demandé. */
+/** Cancels the preload in progress if it is for a model other than the requested one. */
 export function cancelWarmup(except?: string) {
   const w = g.__atelierWarmup;
   if (w?.state !== "loading" || (except && sameModel(w.model, except))) return;
@@ -74,7 +74,7 @@ export function warmup(model = defaultModel()): Promise<WarmupState> {
       }
       const loaded = (await listLoaded()).find((l) => sameModel(l.name, model));
       if (!loaded) {
-        // Déchargé entre-temps (un autre modèle a pris sa place) : rien à voir avec le CPU
+        // Unloaded in the meantime (another model took its place): nothing to do with the CPU
         console.log(`[atelier] ${model} chargé en ${Date.now() - t0} ms, puis déchargé au profit d'un autre modèle`);
         return (g.__atelierWarmup = { state: "ready", model, at: new Date().toISOString() });
       }

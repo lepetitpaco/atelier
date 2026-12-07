@@ -11,13 +11,13 @@ const modes = [
   { id: "deep", model: "qwen4:35b-a3b" },
 ];
 
-test("sameName : avec ou sans :latest", () => {
+test("sameName: with or without :latest", () => {
   assert.ok(sameName("embeddinggemma", "embeddinggemma:latest"));
   assert.ok(sameName("qwen3.5:9b", "qwen3.5:9b"));
   assert.ok(!sameName("qwen3.5:9b", "qwen3.5:4b"));
 });
 
-test("planModels : utilisés, manquants, inutilisés, indexation à part", () => {
+test("planModels: used, missing, unused, indexing kept separate", () => {
   const plan = planModels({
     installed: [
       { name: "qwen3.5:9b", size: 6 },
@@ -41,7 +41,7 @@ test("planModels : utilisés, manquants, inutilisés, indexation à part", () =>
   assert.equal(plan.embedReady, true);
 });
 
-test("planModels : un modèle choisi à la main pour un mode n'est jamais inutilisé", () => {
+test("planModels: a model picked by hand for a mode is never unused", () => {
   const plan = planModels({
     installed: [{ name: "devstral-small-2:24b", size: 15 }],
     modes: [{ id: "code", model: "devstral-small-2:24b" }],
@@ -51,20 +51,20 @@ test("planModels : un modèle choisi à la main pour un mode n'est jamais inutil
   assert.equal(plan.embedReady, false);
 });
 
-test("suitsFor : pour quelle machine (#27)", () => {
-  // 9B : tient entier (contexte 32k) dès une carte de 12 Go et un Mac de 16 Go
+test("suitsFor: which machine it fits (#27)", () => {
+  // 9B: fits entirely (32k context) from a 12 GB card and a 16 GB Mac
   const small = suitsFor("qwen3.5:9b");
   assert.ok(small.nvidia !== undefined && small.nvidia <= 12);
   assert.ok(small.apple !== undefined && small.apple <= 16);
-  // MoE 19 Go : entier seulement sur une grosse carte, mais tourne avant en débordant en RAM
+  // 19 GB MoE: fits entirely only on a big card, but runs earlier by spilling into RAM
   const moe = suitsFor("glm-4.7-flash");
   assert.ok(moe.nvidia !== undefined && moe.nvidia >= 24);
   assert.ok(moe.nvidiaSpill !== undefined && moe.nvidiaSpill < moe.nvidia!);
-  // Un dense ne « déborde » jamais utilement
+  // A dense model never "spills" usefully
   assert.equal(suitsFor("devstral-small-2:24b").nvidiaSpill, undefined);
 });
 
-test("catalogue : chaque modèle de discussion dit à quoi on le suggère, avec des modes qui existent", () => {
+test("catalog: every chat model says what it is suggested for, with modes that exist", () => {
   const modes = ["rapide", "polyvalent", "reflechi", "code", "code_plus", "web", "deep"];
   for (const m of CATALOG.filter((c) => !c.caps.includes("embed"))) {
     assert.ok(m.suggested && m.suggested.length > 0, m.id);

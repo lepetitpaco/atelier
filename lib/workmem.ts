@@ -1,13 +1,13 @@
 /**
- * Mémoire de travail d'une conversation (#15) et notes de lecture (#14).
+ * A conversation's working memory (#15) and reading notes (#14).
  *
- * - `work` : bloc-notes tenu à jour après chaque réponse (objectif, décisions, faits, questions
- *   ouvertes), par le modèle déjà chargé, en tâche de fond.
- * - `files` : notes de lecture, une par fichier ou page lus. Pendant une longue réponse, les vieilles
- *   lectures sont remplacées par leurs notes (le contenu brut reste en base et à l'écran) : le
- *   contexte se libère sans perdre le fond.
+ * - `work`: notepad kept up to date after each answer (goal, decisions, facts, open
+ *   questions), by the already loaded model, in the background.
+ * - `files`: reading notes, one per file or page read. During a long answer, old
+ *   reads are replaced by their notes (the raw content stays in the database and on screen): the
+ *   context frees up without losing the substance.
  *
- * Envoyée au modèle à chaque étape (memoBlock). parseNotes, sourceOf et pickNotable sont pures.
+ * Sent to the model at each step (memoBlock). parseNotes, sourceOf and pickNotable are pure.
  */
 import { db } from "./db";
 import { chatOnce } from "./ollama";
@@ -16,8 +16,8 @@ import type { MessageRow } from "./conversations";
 export type WorkMemo = { work: string; files: Record<string, string> };
 const EMPTY: WorkMemo = { work: "", files: {} };
 
-/** Contenu envoyé au modèle à la place d'une lecture remplacée par ses notes. */
-export const NOTED_STUB = "[Contenu remplacé par sa note de lecture (mémoire de travail) ; relis le fichier si un détail te manque.]";
+/** Content sent to the model instead of a read replaced by its notes. */
+export const NOTED_STUB = "[Content replaced by its reading note (working memory); reread the file if you are missing a detail.]";
 
 export function getMemo(conversationId: string): WorkMemo {
   const row = db().prepare(`SELECT memo FROM conversations WHERE id = ?`).get(conversationId) as { memo: string | null } | undefined;
@@ -34,10 +34,10 @@ export function setMemo(conversationId: string, memo: WorkMemo) {
   db().prepare(`UPDATE conversations SET memo = ? WHERE id = ?`).run(JSON.stringify(memo), conversationId);
 }
 
-/** Bloc du prompt : mémoire de travail + notes de lecture (les plus récentes d'abord si trop long). */
+/** Prompt block: working memory + reading notes (most recent first if too long). */
 export function memoBlock(memo: WorkMemo, maxChars = 9000): string {
   const parts: string[] = [];
-  if (memo.work.trim()) parts.push(`## Mémoire de travail de cette conversation\n${memo.work.trim()}`);
+  if (memo.work.trim()) parts.push(`## Working memory of this conversation\n${memo.work.trim()}`);
   const files = Object.entries(memo.files);
   if (files.length) {
     let budget = maxChars - (parts[0]?.length ?? 0);
@@ -48,29 +48,29 @@ export function memoBlock(memo: WorkMemo, maxChars = 9000): string {
       kept.unshift(entry);
       budget -= entry.length;
     }
-    if (kept.length) parts.push(`## Notes de lecture (fichiers et pages déjà lus)\n${kept.join("\n\n")}`);
+    if (kept.length) parts.push(`## Reading notes (files and pages already read)\n${kept.join("\n\n")}`);
   }
   return parts.join("\n\n");
 }
 
-/** Source d'un résultat d'outil : chemin du fichier (1re ligne de read_file), sinon nom de l'outil + début. Pure. */
+/** Source of a tool result: file path (1st line of read_file), otherwise tool name + beginning. Pure. */
 export function sourceOf(row: Pick<MessageRow, "tool_name" | "content">): string {
   const first = row.content.split("\n")[0] ?? "";
-  if (row.tool_name === "read_file") return first.replace(/\s*\(lignes [^)]*\)\s*$/, "").trim() || "fichier";
-  if (row.tool_name === "fetch_url") return (row.content.split("\n")[1] ?? first).trim() || "page web";
-  return `${row.tool_name ?? "outil"} : ${first.slice(0, 80)}`;
+  if (row.tool_name === "read_file") return first.replace(/\s*\((?:lignes|lines) [^)]*\)\s*$/, "").trim() || "file";
+  if (row.tool_name === "fetch_url") return (row.content.split("\n")[1] ?? first).trim() || "web page";
+  return `${row.tool_name ?? "tool"}: ${first.slice(0, 80)}`;
 }
 
 /**
- * Lectures de l'échange en cours qu'on peut remplacer par des notes : résultats d'outils après la
- * question, pas encore notés, sauf les `keepLast` plus récents. Pure, testée.
+ * Reads of the current exchange that can be replaced by notes: tool results after the
+ * question, not yet noted, except the `keepLast` most recent. Pure, tested.
  */
 export function pickNotable<T extends Pick<MessageRow, "id" | "role" | "status" | "tool_name" | "content">>(rows: T[], afterId: number, keepLast = 3): T[] {
   const tools = rows.filter((r) => r.id > afterId && r.role === "tool" && r.status !== "noted" && r.content.length > 600);
   return keepLast > 0 ? tools.slice(0, Math.max(0, tools.length - keepLast)) : tools;
 }
 
-/** « ### source\nnote… » → { source: note }. Pure, testée. */
+/** "### source\nnote…" → { source: note }. Pure, tested. */
 export function parseNotes(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   const clean = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
@@ -83,9 +83,9 @@ export function parseNotes(raw: string): Record<string, string> {
 }
 
 /**
- * Remplace des lectures par leurs notes : le modèle donné (déjà chargé) écrit une note par source,
- * utile pour la question ; les lectures sont marquées « noted » (envoyées en version courte).
- * Rend le nombre de notes écrites.
+ * Replaces reads with their notes: the given model (already loaded) writes one note per source,
+ * useful for the question; the reads are marked "noted" (sent in short form).
+ * Returns the number of notes written.
  */
 export async function writeNotes(conversationId: string, model: string, question: string, rows: MessageRow[]): Promise<number> {
   if (!rows.length) return 0;
@@ -96,16 +96,17 @@ export async function writeNotes(conversationId: string, model: string, question
       {
         role: "system",
         content: [
-          "Tu prends des notes de lecture pour un assistant qui travaille sur la question ci-dessous.",
-          "Pour CHAQUE source, écris une section « ### <source exacte> » puis 3 à 8 puces :",
-          "rôle du fichier ou de la page ; éléments clés (fonctions, sections, chiffres) avec numéros de ligne ;",
-          "ce qui est utile pour la question ; problèmes ou points suspects repérés.",
-          "Sois factuel et concis : ces notes remplacent le contenu, qui ne sera plus relu.",
+          "You take reading notes for an assistant working on the question below.",
+          'For EACH source, write a section "### <exact source>" followed by 3 to 8 bullet points:',
+          "role of the file or page; key elements (functions, sections, figures) with line numbers;",
+          "what is useful for the question; problems or suspicious points spotted.",
+          "Be factual and concise: these notes replace the content, which will not be reread.",
+          "Write the notes in the language of the question (keep each source heading exactly as given).",
         ].join("\n"),
       },
       {
         role: "user",
-        content: `Question : ${question.slice(0, 1500)}\n\n${sources.map(({ r, src }) => `### ${src}\n${r.content.slice(0, 12_000)}`).join("\n\n")}`,
+        content: `Question: ${question.slice(0, 1500)}\n\n${sources.map(({ r, src }) => `### ${src}\n${r.content.slice(0, 12_000)}`).join("\n\n")}`,
       },
     ],
     signal: AbortSignal.timeout(240_000),
@@ -116,7 +117,7 @@ export async function writeNotes(conversationId: string, model: string, question
   const mark = db().prepare(`UPDATE messages SET status = 'noted' WHERE id = ?`);
   db().transaction(() => {
     for (const { r, src } of sources) {
-      // Note trouvée sous sa source exacte, sinon une source qui la contient (le modèle abrège parfois)
+      // Note found under its exact source, otherwise a source containing it (the model sometimes shortens)
       const key = notes[src] ? src : Object.keys(notes).find((k) => src.endsWith(k) || k.endsWith(src.split(/[\\/]/).pop() ?? src));
       if (!key) continue;
       delete memo.files[src];
@@ -129,7 +130,7 @@ export async function writeNotes(conversationId: string, model: string, question
   return written;
 }
 
-/** Après une réponse, en tâche de fond : met à jour le bloc-notes (objectif, décisions, faits, questions). */
+/** After an answer, in the background: updates the notepad (goal, decisions, facts, questions). */
 export async function updateWorkMemo(conversationId: string, model: string, userText: string, answerText: string) {
   const memo = getMemo(conversationId);
   const raw = await chatOnce({
@@ -138,24 +139,25 @@ export async function updateWorkMemo(conversationId: string, model: string, user
       {
         role: "system",
         content: [
-          "Tu tiens la mémoire de travail d'une conversation, pour qu'un assistant garde l'essentiel quand les anciens messages ne lui sont plus envoyés.",
-          "Mets à jour le bloc-notes avec le dernier échange. Format markdown, exactement ces sections :",
-          "### Objectif",
-          "### Décisions (avec leur raison)",
-          "### Faits établis (chiffres, noms, chemins, commandes)",
-          "### Questions ouvertes / prochaine étape",
-          "Garde ce qui reste vrai, corrige ce qui a changé, retire ce qui est réglé. Pas de bavardage. 350 mots maximum.",
-          "Si l'échange n'apporte rien de durable (salutation, question isolée), rends le bloc-notes inchangé.",
+          "You keep the working memory of a conversation, so that an assistant keeps the essentials when older messages are no longer sent to it.",
+          "Update the notepad with the last exchange. Markdown format, exactly these sections:",
+          "### Goal",
+          "### Decisions (with their reason)",
+          "### Established facts (figures, names, paths, commands)",
+          "### Open questions / next step",
+          "Write the notepad in the language of the conversation (section headings included).",
+          "Keep what is still true, correct what has changed, remove what is settled. No small talk. 350 words maximum.",
+          "If the exchange brings nothing lasting (greeting, isolated question), return the notepad unchanged.",
         ].join("\n"),
       },
       {
         role: "user",
-        content: `Bloc-notes actuel :\n${memo.work || "(vide)"}\n\nDernier échange :\nUtilisateur : ${userText.slice(0, 3000)}\n\nAssistant : ${answerText.slice(0, 5000)}`,
+        content: `Current notepad:\n${memo.work || "(empty)"}\n\nLast exchange:\nUser: ${userText.slice(0, 3000)}\n\nAssistant: ${answerText.slice(0, 5000)}`,
       },
     ],
   });
   const work = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   if (!work) return;
-  const fresh = getMemo(conversationId); // des notes de lecture ont pu s'ajouter entre-temps
+  const fresh = getMemo(conversationId); // reading notes may have been added in the meantime
   setMemo(conversationId, { ...fresh, work: work.slice(0, 4000) });
 }

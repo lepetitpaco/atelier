@@ -1,6 +1,6 @@
 /**
- * Modes : valeurs par défaut du catalogue, modèles choisis par le profil matériel (lib/profiles.ts),
- * puis choix de l'utilisateur stockés en base (jamais écrasés par le profil).
+ * Modes: catalog defaults, models picked by the hardware profile (lib/profiles.ts),
+ * then the user's choices stored in the database (never overwritten by the profile).
  */
 import { DEFAULT_MODES, type Mode, type ModeId } from "./catalog";
 import { getSetting, setSetting } from "./db";
@@ -20,7 +20,7 @@ export function getMode(id: string | null | undefined): Mode {
 }
 
 export function setModeOverride(id: ModeId, patch: Partial<Pick<Mode, "model" | "think" | "temperature">>) {
-  if (!DEFAULT_MODES.some((m) => m.id === id)) throw new Error("Mode inconnu");
+  if (!DEFAULT_MODES.some((m) => m.id === id)) throw new Error("Unknown mode");
   const o = getSetting<Overrides>("modes", {});
   const clean: Partial<Pick<Mode, "model" | "think" | "temperature">> = {};
   if (typeof patch.model === "string" && /^[\w.:\-/]+$/.test(patch.model)) clean.model = patch.model;

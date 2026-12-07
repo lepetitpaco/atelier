@@ -1,121 +1,127 @@
 # ─── Atelier — Makefile ───────────────────────────────────────────────────────
-# Windows (Git Bash, make : `winget install ezwinports.make`), WSL, Linux ou macOS, avec Docker.
-# Première fois :  make setup   (Docker déjà installé ; les modèles se téléchargent ensuite dans l'interface)
-# Usage :          make <cible> [MODEL=nom] [FILE=chemin] [PACK="m1 m2"]
+# Windows (Git Bash, make: `winget install ezwinports.make`), WSL, Linux or macOS, with Docker.
+# First time:  make setup   (Docker already installed; models are then downloaded in the interface)
+# Usage:       make <target> [MODEL=name] [FILE=path] [PACK="m1 m2"]
 #
-# Les recettes ne font qu'appeler scripts/atelier.sh : voir l'en-tête de ce script.
-# `make help` affiche les titres « ##@ » et le texte après « ## ».
+# Recipes only call scripts/atelier.sh: see the header of that script.
+# `make help` shows the "##@" titles and the text after "##".
 
 SHELL := /bin/bash
 RUN   := @bash scripts/atelier.sh
 export BACKUP_DIR ?= backups
 
 .DEFAULT_GOAL := help
-.PHONY: help setup install up down restart open update \
+.PHONY: help setup install up down restart open update network-open network-close \
 	status logs ps models gpu usage usage-export \
 	pack pull rm-model warmup \
 	backup restore password-reset reindex db \
 	init check-docker check-gpu build rebuild shell clean
 
-help: ## Affiche cette aide
+help: ## Shows this help
 	$(RUN) help
 
-##@ Démarrer
+##@ Start
 
-setup: ## Première installation : détecte la machine, configure, construit, démarre
+setup: ## First install: detects the machine, configures, builds, starts
 	$(RUN) setup
 
-up: ## Démarre Atelier
+up: ## Starts Atelier
 	$(RUN) up
 
-down: ## Arrête Atelier (conversations et modèles gardés)
+down: ## Stops Atelier (conversations and models are kept)
 	$(RUN) down
 
-restart: ## Redémarre (après une modif de .env ou de config/system.md)
+restart: ## Restarts (after changing .env or config/system.md)
 	$(RUN) restart
 
-open: ## Ouvre l'interface dans le navigateur
+open: ## Opens the interface in the browser
 	$(RUN) open
 
-update: ## Met à jour : récupère la dernière version et reconstruit
+update: ## Updates: gets the latest version and rebuilds
 	$(RUN) update
 
-##@ Voir ce qui se passe
+network-open: ## Opens Atelier to your local network (phone) and restarts
+	$(RUN) network_open
 
-status: ## État : carte graphique, modèles chargés, part en mémoire graphique
+network-close: ## Back to this machine only, and restarts
+	$(RUN) network_close
+
+##@ See what's going on
+
+status: ## Status: graphics card, loaded models, share in graphics memory
 	$(RUN) status
 
-logs: ## Journal en direct (Ctrl+C pour quitter)
+logs: ## Live log (Ctrl+C to quit)
 	$(RUN) logs
 
-ps: ## Le container tourne-t-il ?
+ps: ## Is the container running?
 	$(RUN) ps
 
-models: ## Modèles installés et chargés
+models: ## Installed and loaded models
 	$(RUN) models
 
-gpu: ## nvidia-smi dans le container
+gpu: ## nvidia-smi in the container
 	$(RUN) gpu
 
-usage: ## Résumé de l'utilisation : modes, vitesses, alertes (DAYS=30)
+usage: ## Usage summary: modes, speeds, alerts (DAYS=30)
 	$(RUN) usage $(DAYS)
 
-usage-export: ## Exporte le journal d'utilisation → logs/usage_….json
+usage-export: ## Exports the usage log → logs/usage_….json
 	$(RUN) usage-export
 
-##@ Modèles (plus simple dans Réglages → Modèles)
+##@ Models (easier in Settings → Models)
 
-pack: ## Télécharge les modèles recommandés pour cette machine
+pack: ## Downloads the models recommended for this machine
 	$(RUN) pack $(PACK)
 
-pull: ## Télécharge un modèle : make pull MODEL=qwen3.5:9b
+pull: ## Downloads a model: make pull MODEL=qwen3.5:9b
 	$(RUN) pull "$(MODEL)"
 
-rm-model: ## Supprime un modèle : make rm-model MODEL=…
+rm-model: ## Deletes a model: make rm-model MODEL=…
 	$(RUN) rm-model "$(MODEL)"
 
-warmup: ## Précharge le modèle du quotidien
+warmup: ## Preloads the everyday model
 	$(RUN) warmup
 
-##@ Données
+##@ Data
 
-backup: ## Sauvegarde la base → backups/atelier_AAAAMMJJ_HHMMSS.db
+backup: ## Backs up the database → backups/atelier_YYYYMMDD_HHMMSS.db
 	$(RUN) backup
 
-restore: ## Restaure une sauvegarde : make restore FILE=backups/atelier_xxx.db (remplace tout)
+restore: ## Restores a backup: make restore FILE=backups/atelier_xxx.db (replaces everything)
 	$(RUN) restore "$(FILE)"
 
-password-reset: ## Mot de passe oublié : le retire (à remettre dans Réglages → Général)
+password-reset: ## Forgot the password: removes it (set a new one in Settings → General)
 	$(RUN) password_reset
 
-reindex: ## Recalcule l'indexation (après un changement d'EMBED_MODEL)
+reindex: ## Rebuilds the index (after changing EMBED_MODEL)
 	$(RUN) reindex
 
-db: ## Console SQLite
+db: ## SQLite console
 	$(RUN) db
 
-##@ Avancé
+##@ Advanced
 
-install: ## Comme make setup
+install: ## Same as make setup
 	$(RUN) install
 
-init: ## Crée .env depuis .env.example (ne touche pas un .env existant)
+init: ## Creates .env from .env.example (leaves an existing .env alone)
 	$(RUN) init
 
-check-docker: ## Vérifie que Docker répond
+check-docker: ## Checks that Docker answers
 	$(RUN) check-docker
 
-check-gpu: ## Vérifie que Docker voit la carte NVIDIA
+check-gpu: ## Checks that Docker sees the NVIDIA card
 	$(RUN) check-gpu
 
-build: ## Construit l'image
+build: ## Builds the image
 	$(RUN) build
 
-rebuild: ## Reconstruit sans cache et relance
+rebuild: ## Rebuilds without cache and restarts
 	$(RUN) rebuild
 
-shell: ## Terminal dans le container
+shell: ## Shell in the container
 	$(RUN) shell
 
-clean: ## Libère la place des vieilles images (jamais les conversations ni les modèles)
+clean: ## Frees the space of old images (never conversations or models)
 	$(RUN) clean

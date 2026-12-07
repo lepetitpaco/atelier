@@ -1,4 +1,4 @@
-/** Vecteurs stockés en BLOB (Float32) dans SQLite + similarité cosinus en JS. Pur, testé. */
+/** Vectors stored as BLOB (Float32) in SQLite + cosine similarity in JS. Pure, tested. */
 
 export function toBlob(v: number[] | null | undefined): Buffer | null {
   if (!v?.length) return null;
@@ -7,7 +7,7 @@ export function toBlob(v: number[] | null | undefined): Buffer | null {
 
 export function fromBlob(b: Buffer | Uint8Array | null | undefined): Float32Array | null {
   if (!b || b.byteLength === 0 || b.byteLength % 4 !== 0) return null;
-  // Copie : le Buffer de SQLite peut ne pas être aligné sur 4 octets.
+  // Copy: SQLite's Buffer may not be 4-byte aligned.
   const copy = new Uint8Array(b.byteLength);
   copy.set(b);
   return new Float32Array(copy.buffer);
@@ -26,7 +26,7 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
 }
 
-/** Les k éléments les plus proches de `query`, au-dessus de `min`. */
+/** The k items closest to `query`, above `min`. */
 export function topK<T extends { embedding: Buffer | null }>(
   rows: T[],
   query: number[],

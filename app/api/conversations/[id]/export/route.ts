@@ -4,7 +4,7 @@ import { fail } from "../../../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** Télécharge la conversation en Markdown. */
+/** Downloads the conversation as Markdown. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const conv = getConversation(id);

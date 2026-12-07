@@ -1,4 +1,4 @@
-/** Mot de passe en base (#29) : empreinte et secret de session dans `settings`, jamais renvoyés par l'API. */
+/** Password in the database (#29): hash and session secret in `settings`, never returned by the API. */
 import { getSetting, setSetting } from "./db";
 import { hashPassword, newSecret, sessionToken, SESSION_COOKIE, SESSION_MAX_AGE, throttle, validSession, verifyPassword } from "./auth";
 
@@ -9,7 +9,7 @@ export const passwordEnabled = () => !!getSetting<string | null>(HASH, null);
 export const checkPassword = (pw: string) => verifyPassword(pw, getSetting<string | null>(HASH, null));
 export const sessionOk = (cookie: string | undefined) => validSession(cookie, getSetting<string | null>(SECRET, null));
 
-/** Nouveau mot de passe (ou aucun) : nouveau secret, donc tous les appareils sont déconnectés. */
+/** New password (or none): new secret, so every device is logged out. */
 export function savePassword(pw: string | null) {
   setSetting(HASH, pw ? hashPassword(pw) : null);
   setSetting(SECRET, pw ? newSecret() : null);
@@ -21,7 +21,7 @@ export function sessionCookie(): string {
 }
 export const clearCookie = () => `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-// Essais ratés, en mémoire (une seule personne : un compteur commun suffit).
+// Failed attempts, in memory (single user: one shared counter is enough).
 let fails: number[] = [];
 export function tooManyTries(): boolean {
   const r = throttle(fails, Date.now());

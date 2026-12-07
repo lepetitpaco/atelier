@@ -1,4 +1,4 @@
-/** Configuration lue depuis l'environnement (voir .env.example). Serveur uniquement. */
+/** Configuration read from the environment (see .env.example). Server only. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,7 +21,7 @@ export const config = {
   requireGpu: bool(process.env.ATELIER_REQUIRE_GPU, true),
 };
 
-/** Prompt système de base : config/system.md (relu à chaque requête, modifiable sans rebuild). */
+/** Base system prompt: config/system.md (re-read on every request, editable without a rebuild). */
 export function systemPromptBase(): string {
   try {
     return readFileSync(join(process.cwd(), "config", "system.md"), "utf8").trim();

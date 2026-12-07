@@ -1,9 +1,9 @@
 /**
- * Journaux pour analyser l'utilisation après coup (voir `make usage` et `make usage-export`) :
- * - usage_log : une ligne par réponse (mode, modèle, vitesse, outils, état de la machine,
- *   avertissements). Aucun contenu de message, seulement des tailles, des durées et des noms d'outils.
- * - system_log : état de la machine toutes les 5 minutes, conservé 90 jours.
- * Les avertissements partent aussi dans les logs du container (`make logs`).
+ * Logs to analyse usage afterwards (see `make usage` and `make usage-export`):
+ * - usage_log: one row per answer (mode, model, speed, tools, machine state,
+ *   warnings). No message content, only sizes, durations and tool names.
+ * - system_log: machine state every 5 minutes, kept 90 days.
+ * Warnings also go to the container logs (`make logs`).
  */
 import { db } from "./db";
 import { listLoaded } from "./ollama";
@@ -35,14 +35,14 @@ export type UsageEntry = {
   toolErrors?: number;
   memoriesUsed?: number;
   compacted?: boolean;
-  /** Mode Auto : choix de l'aiguilleur (lib/router.ts). */
+  /** Auto mode: the router's choice (lib/router.ts). */
   route?: { mode: string; reason: string; by: string; suggest?: string; ms?: number };
-  /** Notes de lecture écrites pendant la réponse (#14) et leur durée. */
+  /** Reading notes written during the answer (#14) and their duration. */
   notes?: number;
   notesMs?: number;
-  /** Génération arrêtée par la limite de contexte (done_reason « length »). */
+  /** Generation stopped by the context limit (done_reason "length"). */
   truncated?: boolean;
-  /** Textes utilisés seulement pour les contrôles (jamais enregistrés). */
+  /** Texts used only for the checks (never saved). */
   question?: string;
   answer?: string;
 };
@@ -50,7 +50,7 @@ export type UsageEntry = {
 const n = (v: number | undefined) => (v === undefined || Number.isNaN(v) ? null : v);
 const KEEP_DAYS = 90;
 
-/** Habitudes du modèle sur ses 20 dernières réponses réussies. */
+/** The model's usual figures over its last 20 successful answers. */
 function baselineFor(model: string): Baseline {
   const rows = db()
     .prepare(`SELECT tokens_per_second AS tps, gpu_percent AS gpu, load_ms AS load FROM usage_log WHERE model = ? AND status = 'ok' ORDER BY id DESC LIMIT 20`)
@@ -60,12 +60,12 @@ function baselineFor(model: string): Baseline {
     samples: rows.length,
     tokensPerSecond: median(pick("tps")),
     gpuPercent: median(pick("gpu")),
-    // Chargements réels seulement (un modèle déjà en mémoire « charge » en quelques ms)
+    // Real loads only (a model already in memory "loads" in a few ms)
     loadMs: median(pick("load").filter((v) => v > 1000)),
   };
 }
 
-/** N'échoue jamais : un problème de journal ne doit pas casser une réponse. */
+/** Never fails: a logging problem must not break an answer. */
 export async function recordUsage(e: UsageEntry): Promise<void> {
   try {
     const base = baselineFor(e.model);
@@ -145,11 +145,11 @@ async function recordSystem() {
     const cutoff = `-${KEEP_DAYS} days`;
     d.prepare(`DELETE FROM system_log WHERE at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?)`).run(cutoff);
   } catch (err) {
-    console.warn("[atelier] journal système :", (err as Error).message);
+    console.warn("[atelier] system log:", (err as Error).message);
   }
 }
 
-/** Relevé de la machine au démarrage puis toutes les 5 minutes. */
+/** Machine reading at startup, then every 5 minutes. */
 export function startSystemWatch() {
   const g = globalThis as unknown as { __atelierWatch?: NodeJS.Timeout };
   if (g.__atelierWatch) return;

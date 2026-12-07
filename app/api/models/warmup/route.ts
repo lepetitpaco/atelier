@@ -9,17 +9,17 @@ export async function GET() {
   return json(warmupState());
 }
 
-/** Charge un modèle sur le GPU maintenant (sans attendre le premier message). */
+/** Loads a model on the GPU now (without waiting for the first message). */
 export async function POST(request: Request) {
   const { model, wait } = await body<{ model: string; wait: boolean }>(request);
   const run = warmup(isModelName(model) ? model : undefined);
   return json(wait ? await run : warmupState());
 }
 
-/** DELETE ?model=… → décharge le modèle et libère sa VRAM. */
+/** DELETE ?model=… → unloads the model and frees its VRAM. */
 export async function DELETE(request: Request) {
   const model = new URL(request.url).searchParams.get("model");
-  if (!isModelName(model)) return fail("Nom de modèle invalide");
+  if (!isModelName(model)) return fail("Invalid model name");
   try {
     await unload(model);
     return json({ ok: true });

@@ -19,7 +19,7 @@ export const Composer = forwardRef<
   ComposerHandle,
   {
     streaming: boolean;
-    /** Conversation affichée (null = nouvelle) : les chemins liés s'y rattachent. */
+    /** Displayed conversation (null = new): linked paths attach to it. */
     conversationId: string | null;
     modes: Mode[];
     modeId: string;
@@ -29,11 +29,11 @@ export const Composer = forwardRef<
     status: string | null;
     onMode: (id: string) => void;
     onWeb: (v: boolean) => void;
-    /** Pendant une réponse, onSend met le message en file d'attente (voir Atelier.tsx). Images jointes : #28. */
+    /** During a reply, onSend queues the message (see Atelier.tsx). Attached images: #28. */
     onSend: (text: string, links: string[], images: ImagePart[]) => void;
-    /** Ctrl+Entrée : arrête la réponse et repart avec tout ce qui attend (+ ce texte). */
+    /** Ctrl+Enter: stops the reply and restarts with everything waiting (+ this text). */
     onForce: (text: string, links: string[], images: ImagePart[]) => void;
-    /** Messages en attente, affichés au-dessus du champ. */
+    /** Queued messages, shown above the input. */
     queue: string[];
     onUnqueue: (index: number) => void;
     onStop: () => void;
@@ -71,7 +71,7 @@ export const Composer = forwardRef<
     el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
   }, [text]);
 
-  // Les liens envoyés avec le premier message sont créés côté serveur : relire à la fin de la réponse
+  // Links sent with the first message are created server-side: reload at the end of the reply
   useEffect(() => {
     if (!streaming) reloadLinks();
   }, [streaming, reloadLinks]);
@@ -84,11 +84,11 @@ export const Composer = forwardRef<
   }, [menu]);
 
   const mode = modes.find((m) => m.id === modeId) ?? modes[0];
-  // Auto (#8) n'a pas de modèle à lui : il choisit l'un des modes à chaque message
+  // Auto (#8) has no model of its own: it picks one of the modes for each message
   const isInstalled = (model: string) => model === "auto" || installed.some((i) => i.name === model || i.name === `${model}:latest`);
   const fitOf = (model: string) => catalog.find((c) => c.id === model)?.fit;
 
-  /** Images, PDF, Word, Excel, texte (#28) : lus dans le navigateur, puis joints au message. */
+  /** Images, PDF, Word, Excel, text (#28): read in the browser, then attached to the message. */
   const addFiles = async (list: FileList | File[]) => {
     setErr(null);
     let count = images.length;
@@ -112,9 +112,9 @@ export const Composer = forwardRef<
 
   const hasContent = !!text.trim() || files.length > 0 || images.length > 0;
 
-  /** Texte + pièces jointes, puis remise à zéro du champ. */
+  /** Text + attachments, then the input is reset. */
   const take = (): [string, string[], ImagePart[]] => {
-    const attached = files.map((f) => `\n\n<fichier nom="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</fichier>`).join("");
+    const attached = files.map((f) => `\n\n<file name="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</file>`).join("");
     const out: [string, string[], ImagePart[]] = [`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path), images];
     setText("");
     setFiles([]);
@@ -124,7 +124,7 @@ export const Composer = forwardRef<
     return out;
   };
 
-  /** Entrée : envoie (ou met en file pendant une réponse). Entrée sur un champ vide avec une file = forcer. */
+  /** Enter: sends (or queues during a reply). Enter on an empty input with a queue = force. */
   const submit = () => {
     if (!hasContent) {
       if (streaming && queue.length) onForce("", [], []);
@@ -133,13 +133,13 @@ export const Composer = forwardRef<
     onSend(...take());
   };
 
-  /** Ctrl+Entrée : forcer (arrêt de la réponse, tout repart en un seul message). */
+  /** Ctrl+Enter: force (stop the reply, everything goes out as a single message). */
   const force = () => {
     if (!hasContent && !queue.length) return;
     onForce(...(hasContent ? take() : (["", [], []] as [string, string[], ImagePart[]])));
   };
 
-  /** Remet un message de la file dans le champ pour le modifier. */
+  /** Puts a queued message back in the input to edit it. */
   const editQueued = (i: number) => {
     setText((cur) => (cur.trim() ? `${queue[i]}\n\n${cur}` : queue[i]));
     onUnqueue(i);
@@ -149,8 +149,8 @@ export const Composer = forwardRef<
   if (!mode) return null;
   const ModeIcon = MODE_ICONS[mode.icon];
   const missing = !isInstalled(mode.model);
-  // Images jointes et modèle qui ne les voit pas (#28) : le dire avant l'envoi, proposer un mode qui les voit.
-  // Seulement pour un modèle connu du catalogue ; en Auto, le serveur choisit lui-même un mode qui voit.
+  // Attached images and a model that can't see them (#28): say so before sending, offer a mode that can.
+  // Only for a model known to the catalog; in Auto, the server itself picks a mode that can see.
   const sees = (model: string) => catalog.find((c) => c.id === model || `${c.id}:latest` === model)?.caps.includes("vision");
   const blind = images.length > 0 && mode.id !== "auto" && sees(mode.model) === false;
   const visionMode = blind ? ["polyvalent", "rapide", "reflechi", "deep"].map((id) => modes.find((x) => x.id === id)).find((x) => x && sees(x.model) && isInstalled(x.model)) : undefined;

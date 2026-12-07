@@ -1,12 +1,12 @@
 /**
- * Mode Auto (#8) : choisit, pour chaque message, le mode le plus adapté.
- * 1. Règles simples (code, actualité, enquête) : instantané, sans modèle.
- * 2. Sinon, le modèle déjà chargé tranche (réponse JSON contrainte), avec la même taille de contexte
- *    que la conversation pour ne pas le faire recharger.
- * 3. Changer de modèle coûte 3 à 20 s : dans une conversation, Auto ne redescend pas en gamme sur
- *    un simple avis du modèle, il garde celui de la conversation.
- * La Recherche approfondie (lente) n'est jamais choisie : seulement proposée.
- * ruleRoute, parseRoute et keepPrevious sont pures et testées.
+ * Auto mode (#8): picks the best-suited mode for each message.
+ * 1. Simple rules (code, news, investigation): instant, no model.
+ * 2. Otherwise, the already loaded model decides (constrained JSON answer), with the same context size
+ *    as the conversation so it does not get reloaded.
+ * 3. Switching models costs 3 to 20 s: within a conversation, Auto does not step down the lineup on
+ *    a mere opinion of the model, it keeps the conversation's one.
+ * Deep research (slow) is never chosen: only suggested.
+ * ruleRoute, parseRoute and keepPrevious are pure and tested.
  */
 import { config } from "./config";
 import { DEFAULT_MODES, type ModeId } from "./catalog";
@@ -19,30 +19,31 @@ export type Route = {
   reason: string;
   by: "règles" | "modèle" | "suite" | "défaut";
   suggest?: string;
-  /** Grosse demande sur un dossier lié : un petit modèle explore d'abord (éclaireur, #14). */
+  /** Big request on a linked folder: a small model explores first (scout, #14). */
   scout?: boolean;
   ms?: number;
 };
 
 const ROUTABLE: Routable[] = ["rapide", "polyvalent", "reflechi", "code", "code_plus", "web"];
-/** Gamme : plus c'est haut, plus le modèle est gros (et long à charger). */
+/** Lineup rank: the higher, the bigger the model (and the longer to load). */
 const RANK: Record<Routable, number> = { rapide: 0, polyvalent: 1, code: 1, web: 1, reflechi: 2, code_plus: 2 };
 
 const DEEP_HINT = "Pour une enquête complète avec des dizaines de sources, passe en Recherche approfondie.";
 
 const RE = {
-  codeBlock: /```|<fichier nom="[^"]+\.(?:ts|tsx|js|jsx|mjs|py|rs|go|java|kt|cs|cpp|c|h|php|rb|sh|ps1|sql|vue|svelte)"/i,
+  codeBlock: /```|<(?:fichier nom|file name)="[^"]+\.(?:ts|tsx|js|jsx|mjs|py|rs|go|java|kt|cs|cpp|c|h|php|rb|sh|ps1|sql|vue|svelte)"/i,
   trace: /Traceback \(most recent call last\)|\b(?:Type|Syntax|Reference|Value|Key|Attribute|Index|Runtime)Error\b|Exception in thread|at [\w$.<>]+ \(.+:\d+:\d+\)|\berror TS\d{4}\b|segmentation fault|panicked at/i,
-  codeWords: /\b(?:code|fonction|function|script|regex|requête sql|sql|typescript|javascript|python|rust|bash|powershell|dockerfile|compose|api|endpoint|composant|component|refactor\w*|bug|debug\w*|compile\w*|stack trace|classe|méthode)\b/i,
-  bigCode: /\b(?:architecture|refactor\w*|revue de code|code review|tout le projet|l'ensemble du projet|migration|optimis\w+ le code)\b/i,
-  fresh: /\b(?:aujourd'hui|actualités?|en ce moment|cette semaine|ce mois-ci|dernières? (?:version|nouvelles|news|infos?|sortie)|prix|tarifs?|cours (?:du|de la|de l')|météo|score|résultats? (?:du|des|de la)|news|latest|current version|release notes?|vient de sortir)\b/i,
-  deep: /\b(?:recherche approfondie|enquête|état de l'art|compare(?:r|z)? en détail|rapport complet|synthèse complète|toutes les sources|deep research)\b/i,
-  /** Demande d'analyse d'ensemble : vaut un repérage par l'éclaireur. */
-  survey: /\b(?:analys\w*|revue|audit\w*|passe en revue|regarde (?:le|tout le) code|ce que t'en penses|architecture|tout le projet|l'ensemble du (?:projet|code))\b/i,
-  smallTalk: /^(?:salut|bonjour|bonsoir|merci|ok|d'accord|cool|super|top|yo|hello|hi|thanks?)\b[\s!.,?]*$/i,
+  // Keywords in French and English (English added for the public release, same meaning)
+  codeWords: /\b(?:code|fonction|function|script|regex|requête sql|sql|typescript|javascript|python|rust|bash|powershell|dockerfile|compose|api|endpoint|composant|component|refactor\w*|bug|debug\w*|compile\w*|stack trace|classe|class|méthode|method)\b/i,
+  bigCode: /\b(?:architecture|refactor\w*|revue de code|code review|tout le projet|l'ensemble du projet|the whole project|the entire project|migration|optimis\w+ le code|optimi[sz]\w* the code)\b/i,
+  fresh: /\b(?:aujourd'hui|today|actualités?|en ce moment|right now|cette semaine|this week|ce mois-ci|this month|dernières? (?:version|nouvelles|news|infos?|sortie)|prix|prices?|pricing|tarifs?|cours (?:du|de la|de l')|stock price|exchange rate|météo|weather|forecast|score|résultats? (?:du|des|de la)|results? of the|news|latest|current version|release notes?|vient de sortir|just (?:released|came out))\b/i,
+  deep: /\b(?:recherche approfondie|enquête|investigation|état de l'art|state of the art|compare(?:r|z)? en détail|compare in detail|detailed comparison|rapport complet|full report|comprehensive report|synthèse complète|comprehensive overview|toutes les sources|all (?:the )?sources|deep research)\b/i,
+  /** Request for an overall analysis: worth a scouting pass. */
+  survey: /\b(?:analys\w*|analyz\w*|revue|review|audit\w*|passe en revue|go through|regarde (?:le|tout le) code|look at (?:the|all the) code|ce que t'en penses|what do you think|architecture|tout le projet|l'ensemble du (?:projet|code)|the (?:whole|entire) (?:project|code(?:base)?)|codebase)\b/i,
+  smallTalk: /^(?:salut|bonjour|bonsoir|merci|ok|okay|d'accord|cool|super|top|yo|hello|hi|hey|thanks?|thank you|thx|great|nice|good (?:morning|evening))\b[\s!.,?]*$/i,
 };
 
-/** Décision par règles, ou null si rien de net. Pure, testée. */
+/** Rule-based decision, or null if nothing clear. Pure, tested. */
 export function ruleRoute(text: string, opts: { hasLinks?: boolean } = {}): Route | null {
   const t = text.trim();
   const suggest = RE.deep.test(t) ? DEEP_HINT : undefined;
@@ -60,22 +61,22 @@ export function ruleRoute(text: string, opts: { hasLinks?: boolean } = {}): Rout
   return null;
 }
 
-/** Sortie JSON du modèle aiguilleur → Route, ou null si illisible. Pure, testée. */
+/** JSON output of the router model → Route, or null if unreadable. Pure, tested. */
 export function parseRoute(raw: string): Route | null {
   try {
-    const d = JSON.parse(raw) as { mode?: string; raison?: string };
+    const d = JSON.parse(raw) as { mode?: string; reason?: string; raison?: string }; // raison: older French key
     const mode = ROUTABLE.find((m) => m === d.mode);
     if (!mode) return null;
-    return { mode, reason: (d.raison ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "choix du modèle", by: "modèle" };
+    return { mode, reason: (d.reason ?? d.raison ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || "choix du modèle", by: "modèle" };
   } catch {
     return null;
   }
 }
 
 /**
- * Faut-il garder le mode précédent de la conversation ? Oui si le nouveau choix redescend en gamme et
- * vient du modèle (pas d'une règle nette), ou vise Rapide (un « merci » ne vaut pas deux rechargements).
- * Pure, testée.
+ * Should the conversation's previous mode be kept? Yes if the new choice steps down the lineup and
+ * comes from the model (not a clear rule), or targets Rapide (a "thanks" is not worth two reloads).
+ * Pure, tested.
  */
 export function keepPrevious(route: Route, previous: Routable | null): boolean {
   if (!previous || RANK[route.mode] >= RANK[previous]) return false;
@@ -84,29 +85,30 @@ export function keepPrevious(route: Route, previous: Routable | null): boolean {
 
 const ROUTER_SCHEMA = {
   type: "object",
-  properties: { mode: { type: "string", enum: ROUTABLE }, raison: { type: "string" } },
-  required: ["mode", "raison"],
+  properties: { mode: { type: "string", enum: ROUTABLE }, reason: { type: "string" } },
+  required: ["mode", "reason"],
 };
 
 const ROUTER_PROMPT = [
-  "Tu aiguilles le message de l'utilisateur vers le mode le plus adapté. Modes :",
-  "- rapide : question simple ou courte, conversation légère, reformulation, traduction courte ;",
-  "- polyvalent : usage général, explication, rédaction, conseil ;",
-  "- reflechi : problème qui demande de raisonner (maths, logique, décision, plan, analyse fine) ;",
-  "- code : écrire, expliquer ou corriger un code court ;",
-  "- code_plus : gros code, architecture, revue d'un projet, bug difficile ;",
-  "- web : information récente ou qui change (actualité, prix, versions, météo, événements).",
-  'Réponds en JSON : {"mode": "...", "raison": "5 à 10 mots, en français"}.',
+  "You route the user's message to the best-suited mode. Modes:",
+  "- rapide: simple or short question, light conversation, rewording, short translation;",
+  "- polyvalent: general use, explanation, writing, advice;",
+  "- reflechi: a problem that needs reasoning (maths, logic, decision, plan, detailed analysis);",
+  "- code: writing, explaining or fixing a short piece of code;",
+  "- code_plus: large code, architecture, review of a project, hard bug;",
+  "- web: recent or changing information (news, prices, versions, weather, events).",
+  'Do not answer the message: only pick its mode.',
+  'Answer in JSON: {"mode": "...", "reason": "why this mode, 5 to 10 words, in the language of the user\'s message"}.',
 ].join("\n");
 
-/** Mode d'un modèle (pour retrouver le mode précédent d'une conversation). */
+/** Mode of a model (to find a conversation's previous mode). */
 function modeOfModel(model: string | null | undefined): Routable | null {
   if (!model) return null;
   const m = getModes().find((x) => x.id !== "deep" && sameModel(x.model, model));
   return (m?.id as Routable | undefined) ?? null;
 }
 
-/** Choisit le mode d'un message en Auto. Ne lève jamais : à défaut, Polyvalent. */
+/** Picks a message's mode in Auto. Never throws: falls back to Polyvalent. */
 export async function routeMessage(text: string, opts: { previousModel?: string | null; hasLinks?: boolean }): Promise<Route> {
   const t0 = Date.now();
   const previous = modeOfModel(opts.previousModel);
@@ -117,7 +119,7 @@ export async function routeMessage(text: string, opts: { previousModel?: string 
   }
   if (!text.trim()) return previous ? { mode: previous, reason: "suite de la conversation", by: "suite", ms: 0 } : { mode: "polyvalent", reason: "par défaut", by: "défaut", ms: 0 };
   try {
-    // Le modèle déjà en mémoire (le plus léger), sinon celui du mode Rapide
+    // The model already in memory (the lightest), else the Rapide mode's model
     const loaded = (await listLoaded().catch(() => [])).filter((l) => !sameModel(l.name, config.embedModel)).sort((a, b) => a.size - b.size);
     const model = loaded[0]?.name ?? getModes().find((m) => m.id === "rapide")!.model;
     const raw = await chatOnce({
@@ -135,10 +137,10 @@ export async function routeMessage(text: string, opts: { previousModel?: string 
       return { ...route, ms: Date.now() - t0 };
     }
   } catch (err) {
-    console.warn("[atelier] mode Auto : aiguillage impossible :", (err as Error).message);
+    console.warn("[atelier] Auto mode: routing failed:", (err as Error).message);
   }
   return { mode: previous ?? "polyvalent", reason: previous ? "suite de la conversation" : "par défaut", by: previous ? "suite" : "défaut", ms: Date.now() - t0 };
 }
 
-/** Tous les modes routables existent bien dans le catalogue (garde-fou pour les tests). */
+/** All routable modes do exist in the catalog (safeguard for the tests). */
 export const ROUTABLE_MODES = ROUTABLE.filter((m) => DEFAULT_MODES.some((d) => d.id === m));

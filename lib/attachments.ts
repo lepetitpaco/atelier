@@ -1,4 +1,4 @@
-/** Pièces jointes d'un message (#28) : images en base, rendues au modèle et à l'interface. */
+/** Message attachments (#28): images in the database, served to the model and the UI. */
 import { db } from "./db";
 import { MAX_IMAGE_B64, MAX_IMAGES } from "./filetypes";
 
@@ -7,7 +7,7 @@ export type AttachmentInfo = { id: number; name: string; mime: string };
 
 const MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
-/** Garde seulement des images valides et en nombre raisonnable (le navigateur les a déjà réduites). */
+/** Keeps only valid images, in a reasonable number (the browser has already downscaled them). */
 export function cleanImages(images: unknown): ImageInput[] {
   if (!Array.isArray(images)) return [];
   return images
@@ -24,7 +24,7 @@ export function insertAttachments(conversationId: string, messageId: number, ima
   })();
 }
 
-/** Pour l'affichage : pièces jointes par message, sans les données. */
+/** For display: attachments per message, without the data. */
 export function attachmentsByMessage(conversationId: string): Record<number, AttachmentInfo[]> {
   const rows = db()
     .prepare(`SELECT id, message_id, name, mime FROM attachments WHERE conversation_id = ? ORDER BY id`)
@@ -34,7 +34,7 @@ export function attachmentsByMessage(conversationId: string): Record<number, Att
   return out;
 }
 
-/** Pour le modèle : noms de toutes les images, et données des `max` plus récentes (le contexte a une fin). */
+/** For the model: names of all images, and data of the `max` most recent ones (the context is finite). */
 export function imagesForModel(conversationId: string, max = MAX_IMAGES): Record<number, { name: string; data?: string }[]> {
   const rows = db()
     .prepare(`SELECT id, message_id, name, data FROM attachments WHERE conversation_id = ? ORDER BY id DESC`)

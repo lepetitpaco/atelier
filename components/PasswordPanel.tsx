@@ -5,7 +5,7 @@ import { KeyRound, LogOut } from "lucide-react";
 import type { Key } from "@/lib/i18n";
 import { useT } from "./I18n";
 
-/** Réglages → Général : mettre, changer ou retirer le mot de passe (#29). L'ancien est toujours demandé. */
+/** Settings → General: set, change or remove the password (#29). The old one is always required. */
 export function PasswordPanel() {
   const { t } = useT();
   const [enabled, setEnabled] = useState<boolean | null>(null);
