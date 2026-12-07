@@ -1,67 +1,68 @@
 # Atelier
 
-Assistant IA **100 % local** avec une interface web sur mesure. Il tourne dans **un seul container Docker**, sur Windows, Linux ou macOS : avec une carte NVIDIA, sur la puce d'un Mac (Apple Silicon), ou même sans carte graphique, avec des modèles plus petits.
+A **100 % local** AI assistant with its own web interface. It runs in **a single Docker container** on Windows, Linux or macOS: on an NVIDIA graphics card, on the chip of an Apple Silicon Mac, or even without a graphics card, with smaller models. Nothing leaves your machine except the web searches the model decides to make.
 
-*English: a 100 % local AI assistant with its own web interface. Read it in English: [README.en.md](README.en.md).*
+*English · [Français](README.fr.md)*
 
-- **Chat** en streaming, avec rendu markdown, coloration du code et blocs « copier ».
-- **Réponses en fond** : changer de conversation, recharger ou fermer la page n'arrête pas une réponse ; en revenant, on la retrouve qui continue. Seul Stop l'arrête.
-- **File d'attente** : ce qu'on écrit pendant une réponse attend et part en un seul message à la fin ; Ctrl+Entrée arrête la réponse et repart avec tout.
-- **Modes de réponse** : Auto · Rapide · Polyvalent · Réfléchi · Code · Code+ · Web · Recherche approfondie. Chaque mode a son modèle et ses réglages.
-- **Mode Auto** (par défaut) : choisit le mode de chaque message (règles simples, sinon le modèle déjà chargé tranche). Il évite de changer de modèle sans raison (3 à 20 s de chargement) et ne redescend pas en gamme au milieu d'une conversation. La Recherche approfondie est seulement proposée. Le choix et sa raison s'affichent sur la réponse.
-- **Outils** à la disposition du modèle :
-  - recherche web (SearXNG local, DuckDuckGo en repli) ;
-  - lecture de pages ;
-  - recherche dans l'historique ;
-  - mémoire.
-- **Mémoire long terme** stockée dans la base : faits durables, globaux ou par projet, retrouvés par le sens à chaque message. Elle ne dépend pas du modèle utilisé.
-- **Projets** (façon Claude Projects) : instructions personnalisées, fichiers de référence, mémoire propre et conversations regroupées.
-- **Dossiers et fichiers liés** : donne un chemin de ta machine à une conversation ou à un projet. Il est lu sur place, jamais copié ni modifié ; le modèle peut lister, lire et chercher dedans.
-- **Mémoire de travail** : chaque conversation a un bloc-notes (objectif, décisions, faits, questions ouvertes) tenu à jour après chaque réponse et envoyé au modèle ; visible depuis la jauge de contexte.
-- **Notes de lecture et éclaireur** : quand une réponse lit beaucoup de fichiers, les plus anciens sont remplacés par des notes (6 lectures au plus par étape). Pour une analyse d'ensemble d'un dossier lié, le petit modèle explore et prend des notes d'abord, puis le gros modèle part de ces notes (mesuré : 1 min 36 au lieu de 3 min 22, contexte à 15 % au lieu de 83 %).
-- **Contexte et compactage** : une jauge montre la part de la fenêtre utilisée. Au-delà de 75 %, les anciens messages sont résumés en base. Ils restent visibles à l'écran, mais le modèle ne voit plus que le résumé et la suite.
-- **Recherche dans tout l'historique**, plein texte et par le sens à la fois.
-- **Pièces jointes** : coller une capture (Ctrl+V), glisser-déposer ou trombone. Images (vues par les modèles qui voient les images, sinon Atelier propose un mode qui les voit), PDF (texte, ou pages en images s'il est scanné), Word, Excel, texte et code. Tout est lu sur ta machine.
-- **Gestionnaire de modèles** intégré :
-  - téléchargement en un clic avec barre de progression ;
-  - indicateur « 100 % GPU » ou « GPU + RAM » ;
-  - choix du modèle de chaque mode.
-- **Pas de bascule silencieuse sur le CPU** : avec une carte NVIDIA, le container refuse de démarrer s'il ne la voit pas, et précharge le modèle du quotidien en VRAM. L'interface signale si un modèle se retrouve sur le CPU. Sans carte NVIDIA (Mac, processeur seul), c'est `make setup` qui l'autorise, explicitement.
+- **Streaming chat** with markdown, code highlighting and copy buttons.
+- **Answers keep running in the background**: switching conversations, reloading or closing the page doesn't stop an answer; come back and it's still going. Only Stop stops it.
+- **Queue**: what you type during an answer waits and goes out as one message at the end; Ctrl+Enter stops the answer and restarts with everything.
+- **Answer modes**: Auto · Quick · All-round · Reasoning · Code · Code+ · Web · Deep research. Each mode has its own model and settings.
+- **Auto mode** (default): picks the mode for each message (simple rules first, otherwise the model already loaded decides). It avoids switching models for no reason (3 to 20 s to load) and never steps down to a weaker model in the middle of a conversation. Deep research is only suggested, never picked on its own. The choice and its reason are shown on the answer.
+- **Tools** the model can use:
+  - web search (local SearXNG, DuckDuckGo as a fallback);
+  - reading web pages;
+  - searching past conversations;
+  - memory.
+- **Long-term memory** stored in the database: lasting facts, global or per project, found by meaning for each message. It doesn't depend on the model in use.
+- **Projects** (like Claude Projects): custom instructions, reference files, their own memory and grouped conversations.
+- **Linked folders and files**: give a conversation or a project a path on your machine. It is read in place, never copied or changed; the model can list, read and search it.
+- **Working memory**: each conversation has a notepad (goal, decisions, facts, open questions), updated after each answer and sent to the model; visible from the context gauge.
+- **Reading notes and scout**: when an answer reads many files, the oldest ones are replaced by notes (at most 6 reads per step). For an overview of a linked folder, the small model explores and takes notes first, then the big model starts from those notes (measured: 1 min 36 instead of 3 min 22, context at 15 % instead of 83 %).
+- **Context and compaction**: a gauge shows how much of the window is used. Above 75 %, older messages are summarised in the database. They stay on screen, but the model only sees the summary and what follows.
+- **Search across all history**, full text and by meaning at once.
+- **Attachments**: paste a screenshot (Ctrl+V), drag and drop, or use the paperclip. Images (seen by models that can see images; otherwise Atelier offers a mode that can), PDF (text, or pages as images if scanned), Word, Excel, text and code. Everything is read on your machine.
+- **Built-in model manager**:
+  - one-click download with a progress bar;
+  - "100 % GPU" or "GPU + RAM" indicator;
+  - choice of the model for each mode.
+- **No silent fallback to the CPU**: with an NVIDIA card, the container refuses to start if it can't see it, and preloads the everyday model into graphics memory. The interface warns if a model ends up on the CPU. Without an NVIDIA card (Mac, CPU only), `make setup` allows it, explicitly.
+- **Interface in English or French**, chosen in Settings (by default, your browser's language).
 
 ## Architecture
 
 ```
-┌──────────────── container « atelier » ────────────────┐
+┌──────────────── container "atelier" ──────────────────┐
 │  Ollama (CUDA)  ◄──  Next.js 16 (interface + API)     │
 │     :11434            :3000                           │
 │                        │                              │
 │                        └── SQLite /data/atelier.db    │
 │                            (conversations, messages,  │
-│                             mémoire, projets, fichiers,│
-│                             embeddings, réglages)     │
+│                             memory, projects, files,  │
+│                             embeddings, settings)     │
 └───────────────────────┬───────────────────────────────┘
-   volumes : atelier_data (/data) · atelier_models (/root/.ollama)
-                           │ recherche web (réseau interne)
-┌──── container « atelier-searxng » ────┐
-│  SearXNG :8080 (aucun port publié)    │  → Google, Bing, Brave, Startpage…
+   volumes: atelier_data (/data) · atelier_models (/root/.ollama)
+                           │ web search (internal network)
+┌──── container "atelier-searxng" ──────┐
+│  SearXNG :8080 (no published port)    │  → Google, Bing, Brave, Startpage…
 └───────────────────────────────────────┘
 ```
 
-Ollama et l'interface sont lancés par `docker/entrypoint.sh`. Si l'un des deux s'arrête, le container s'arrête et Docker le relance.
+Ollama and the interface are started by `docker/entrypoint.sh`. If either one stops, the container stops and Docker restarts it.
 
-SearXNG est le seul service en plus, et seulement pour la recherche web : seul, DuckDuckGo bloque les recherches automatiques dès la deuxième (mesuré : 1 recherche sur 20 réussie, contre 20 sur 20 via SearXNG). Il n'est joignable que par Atelier. Sa clé secrète est générée dans `.env` par `make init` ou `make up`. Wikipédia et Wikidata y sont désactivés tant que `general.contact_url` n'est pas renseigné dans `docker/searxng/settings.yml` (Wikimedia l'exige).
+SearXNG is the only extra service, and only for web search: on its own, DuckDuckGo blocks automated searches from the second one (measured: 1 search out of 20 succeeded, against 20 out of 20 through SearXNG). Only Atelier can reach it. Its secret key is generated in `.env` by `make init` or `make up`. Wikipedia and Wikidata are disabled until `general.contact_url` is set in `docker/searxng/settings.yml` (Wikimedia requires it).
 
-## Prérequis
+## Requirements
 
-Sur tous les systèmes : **Docker** (Docker Desktop, ou Docker Engine sous Linux) et `make`. `make setup` n'installe pas Docker : il vérifie qu'il est là et dit quoi faire sinon.
+On every system: **Docker** (Docker Desktop, or Docker Engine on Linux) and `make`. `make setup` doesn't install Docker: it checks that it's there and tells you what to do otherwise.
 
 ### Windows
 
-- **Docker Desktop** avec le backend WSL2, et un **pilote NVIDIA à jour** si tu as une carte NVIDIA.
-- `make`, au choix :
-  - **Git Bash** (sans distro WSL) : `winget install ezwinports.make`, puis rouvrir Git Bash ;
-  - **WSL** : `sudo apt install make`, avec l'intégration WSL de Docker Desktop activée pour ta distribution.
-- **Assez de RAM pour WSL** pour les gros modèles (le défaut est la moitié de la RAM ; `make setup` prévient si c'est trop peu). Dans `C:\Users\<toi>\.wslconfig` :
+- **Docker Desktop** with the WSL2 backend, and an **up-to-date NVIDIA driver** if you have an NVIDIA card.
+- `make`, either:
+  - **Git Bash** (no WSL distro needed): `winget install ezwinports.make`, then reopen Git Bash;
+  - **WSL**: `sudo apt install make`, with Docker Desktop's WSL integration turned on for your distro.
+- **Enough RAM for WSL** for the big models (the default is half your RAM; `make setup` warns you if it's too low). In `C:\Users\<you>\.wslconfig`:
   ```ini
   [wsl2]
   memory=40GB
@@ -69,201 +70,203 @@ Sur tous les systèmes : **Docker** (Docker Desktop, ou Docker Engine sous Linux
   [experimental]
   autoMemoryReclaim=gradual
   ```
-  puis `wsl --shutdown` et relancer Docker Desktop. `autoMemoryReclaim` rend à Windows la mémoire que WSL n'utilise plus.
+  then `wsl --shutdown` and restart Docker Desktop. `autoMemoryReclaim` gives memory WSL no longer uses back to Windows.
 
 ### Linux (Ubuntu, Arch, CachyOS…)
 
-- **Docker Engine** et le plugin compose (`docker compose version` doit répondre), ton utilisateur dans le groupe `docker`.
-- Avec une carte NVIDIA : le pilote, puis le **NVIDIA Container Toolkit**, pour que Docker voie la carte :
+- **Docker Engine** and the compose plugin (`docker compose version` must answer), with your user in the `docker` group.
+- With an NVIDIA card: the driver, then the **NVIDIA Container Toolkit**, so Docker can see the card:
   ```bash
   # Arch / CachyOS
   sudo pacman -S nvidia-container-toolkit
-  # Ubuntu / Debian (après avoir ajouté le dépôt NVIDIA, voir la doc du Container Toolkit)
+  # Ubuntu / Debian (after adding NVIDIA's repository, see the Container Toolkit docs)
   sudo apt install nvidia-container-toolkit
-  # puis, partout :
+  # then, everywhere:
   sudo nvidia-ctk runtime configure --runtime=docker
   sudo systemctl restart docker
   ```
-  `make check-gpu` vérifie que Docker voit la carte.
+  `make check-gpu` checks that Docker sees the card.
 
-### macOS (Apple Silicon, M1 à M5)
+### macOS (Apple Silicon, M1 to M5)
 
 - **Docker Desktop**.
-- **L'app Ollama** (ollama.com/download), ouverte. Docker n'a pas accès à la puce graphique du Mac : les modèles tournent donc dans Ollama, sur le Mac, et Atelier (dans Docker) s'y connecte. `make setup` règle ça tout seul.
-- `make` : fourni avec les outils de développement (`xcode-select --install`).
+- **The Ollama app** (ollama.com/download), running. Docker can't use the Mac's graphics chip, so models run in Ollama on the Mac and Atelier (in Docker) connects to it. `make setup` sets this up for you.
+- `make`: comes with the developer tools (`xcode-select --install`).
 
-### Sans carte graphique
+### No graphics card
 
-Ça marche aussi, sur le processeur : `make setup` le voit, autorise le démarrage sans GPU, et Atelier propose des modèles plus petits, adaptés à la RAM. Les réponses sont plus lentes.
+It works on the processor too: `make setup` notices, allows starting without a GPU, and Atelier suggests smaller models that fit your RAM. Answers are slower.
 
-## Installation
+## Install
 
-Dans le dossier du projet (Git Bash ou WSL sous Windows, un terminal ailleurs) :
+In the project folder (Git Bash or WSL on Windows, a terminal elsewhere):
 
 ```bash
 make setup
 ```
 
-`make setup` détecte le système, la carte graphique, sa mémoire et la RAM, remplit `.env` (seulement les valeurs vides : ce que tu as déjà réglé reste), construit l'image, démarre Atelier et ouvre **http://localhost:3333**.
+`make setup` detects the system, the graphics card, its memory and your RAM, fills in `.env` (only empty values: anything you already set is kept), builds the image, starts Atelier and opens **http://localhost:3333**.
 
-Tout se règle ensuite dans l'interface : au premier lancement, Atelier montre **ta machine** et les modèles qui lui conviennent, avec un bouton pour tous les télécharger. La page **Réglages** (`/settings`) regroupe ta machine, le modèle de chaque mode, la bibliothèque de modèles et la langue (français ou anglais). La puce GPU en haut à droite ouvre un coup d'œil (mémoire graphique, modèles chargés, téléchargements) avec un lien vers cette page.
+Everything else happens in the interface: on first launch, Atelier shows **your machine** and the models that suit it, with a button to download them all. The **Settings** page (`/settings`) gathers your machine, the model for each mode, the model library, the language (English or French) and the password. The GPU chip at the top right opens a quick look (graphics memory, loaded models, downloads) with a link to that page.
 
-## Modèles choisis pour une RTX 4070 Super (12 Go, profil automatique)
+## Models picked for an RTX 4070 Super (12 GB, automatic profile)
 
-Un modèle qui tient **entièrement en VRAM** (poids + cache de contexte) est le plus rapide. Au-delà, Ollama répartit le modèle entre le GPU et la RAM. Les modèles MoE (seule une petite partie travaille à chaque jeton) restent pourtant rapides : un 26B MoE va presque aussi vite qu'un 12B classique.
+A model that fits **entirely in graphics memory** (weights + context cache) is the fastest. Beyond that, Ollama splits the model between the GPU and RAM. MoE models (only a small part works on each token) stay fast anyway: a 26B MoE runs almost as fast as a regular 12B.
 
-Vitesses mesurées sur la machine (contexte 32k, décembre 2026) :
+Speeds measured on that machine (32k context, December 2026):
 
-| Mode | Modèle | Taille | Où | Génération |
+| Mode | Model | Size | Where | Generation |
 |---|---|---|---|---|
-| Auto | *(choisit l'un des modes ci-dessous)* | — | — | — |
-| Rapide | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
-| Polyvalent | `qwen3.5:9b` | 6,6 Go | 100 % GPU | ~73 jetons/s |
-| Code | `qwen3.5:9b`, température 0,2 | 6,6 Go | 100 % GPU | ~73 jetons/s |
-| Web | `qwen3.5:9b`, cherche toujours avant de répondre | 6,6 Go | 100 % GPU | ~73 jetons/s |
-| Réfléchi | `gemma4:26b-a4b-it-qat` (MoE, 4B actifs) + réflexion | 16 Go | GPU + RAM | ~49 jetons/s |
-| Code+ | `qwen3.6:35b-a3b-coding` (MoE, 3B actifs) | 23 Go | GPU + RAM | ~48 jetons/s |
-| Recherche approfondie | `qwen4:35b-a3b` (MoE, 3B actifs) + réflexion, jusqu'à 18 étapes d'outils | 37 Go | surtout RAM | ~23 jetons/s |
-| Embeddings | `embeddinggemma` (300M) | 0,6 Go | 100 % GPU | — |
+| Auto | *(picks one of the modes below)* | — | — | — |
+| Quick | `qwen3.5:9b` | 6.6 GB | 100 % GPU | ~73 tokens/s |
+| All-round | `qwen3.5:9b` | 6.6 GB | 100 % GPU | ~73 tokens/s |
+| Code | `qwen3.5:9b`, temperature 0.2 | 6.6 GB | 100 % GPU | ~73 tokens/s |
+| Web | `qwen3.5:9b`, always searches before answering | 6.6 GB | 100 % GPU | ~73 tokens/s |
+| Reasoning | `gemma4:26b-a4b-it-qat` (MoE, 4B active) + thinking | 16 GB | GPU + RAM | ~49 tokens/s |
+| Code+ | `qwen3.6:35b-a3b-coding` (MoE, 3B active) | 23 GB | GPU + RAM | ~48 tokens/s |
+| Deep research | `qwen4:35b-a3b` (MoE, 3B active) + thinking, up to 18 tool steps | 37 GB | mostly RAM | ~23 tokens/s |
+| Embeddings | `embeddinggemma` (300M) | 0.6 GB | 100 % GPU | — |
 
-Changer de mode charge un autre modèle : de 5 s (petits) à 15–20 s (gros) la première fois. Tous sont gratuits (Apache 2.0 ou licence Gemma).
+Switching modes loads another model: from 5 s (small ones) to 15–20 s (big ones) the first time. All are free (Apache 2.0 or Gemma license).
 
-## Profils matériels : quels modèles pour quelle machine
+## Hardware profiles: which models for which machine
 
-Au démarrage, Atelier mesure la machine (VRAM avec `nvidia-smi`, RAM vue par Docker ; sur Mac, les valeurs notées par `make setup`) et choisit ses modèles dans une liste fixe, faite à la main (`lib/profiles.ts`) :
+At startup, Atelier measures the machine (graphics memory with `nvidia-smi`, RAM as seen by Docker; on a Mac, the values written by `make setup`) and picks its models from a fixed, hand-made list (`lib/profiles.ts`):
 
-- **modèle du quotidien** : le meilleur qui tient **entier** en VRAM avec 32k de contexte et les embeddings. Il sert Rapide, Polyvalent, Code, Web, l'éclaireur et l'aiguillage d'Auto ;
-- **gros modèles** (MoE, qui peuvent déborder en RAM) : un pour le raisonnement, un pour le code, un pour la recherche approfondie, seulement si la machine les porte.
+- **everyday model**: the best one that fits **entirely** in graphics memory with 32k of context and the embeddings. It serves Quick, All-round, Code, Web, the scout and Auto's routing;
+- **big models** (MoE, which may spill into RAM): one for reasoning, one for code, one for deep research, only if the machine can carry them.
 
-| Réglage | Exemples | Quotidien | Réfléchir | Code (gros) | Recherches longues |
+| Setup | Examples | Everyday | Reasoning | Code (big) | Long research |
 |---|---|---|---|---|---|
-| NVIDIA 6 Go | RTX 2060, 3050, 4050 portable | Qwen 3.5 4B | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
-| NVIDIA 8 Go | RTX 3060 Ti, 3070, 4060, 5060 | Qwen 3.5 9B (16k) | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
-| NVIDIA 12 Go | RTX 3060 12 Go, 3080, 4070 (Super), 5070 | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4* |
-| NVIDIA 16 Go | RTX 4060 Ti 16 Go, 4070 Ti Super, 4080, 5070 Ti, 5080 | Gemma 4 12B | gpt-oss 20B | Qwen 3.6 Coding | Qwen 4* |
-| NVIDIA 24 Go | RTX 3090, 4090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
-| NVIDIA 32 Go | RTX 5090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
-| Mac 8 Go | MacBook Air M1–M3 | Qwen 3.5 4B | — | — | — |
-| Mac 16–18 Go | M3/M4/M5, M3 Pro 18 Go | Qwen 3.5 9B | Gemma 4 12B | — | — |
-| Mac 24 Go | M3/M4/M5, M4 Pro 24 Go | Qwen 3.5 9B | gpt-oss 20B | Devstral Small 2 | — |
-| Mac 32–36 Go | M4/M5 32 Go, M3/M4 Max 36 Go | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | — |
-| Mac 48 Go | M4 Pro / M5 Pro 48 Go | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | — |
-| Mac 64 Go+ | M3/M4/M5 Max, Mac Studio | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
-| Sans GPU < 16 Go | portable | Qwen 3.5 2B | — | — | — |
-| Sans GPU 16–48 Go | bureau | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | — |
-| Sans GPU 48 Go+ | serveur | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4 |
+| NVIDIA 6 GB | RTX 2060, 3050, 4050 laptop | Qwen 3.5 4B | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
+| NVIDIA 8 GB | RTX 3060 Ti, 3070, 4060, 5060 | Qwen 3.5 9B (16k) | Gemma 4 26B* | Qwen 3.6 Coding* | Qwen 4* |
+| NVIDIA 12 GB | RTX 3060 12 GB, 3080, 4070 (Super), 5070 | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4* |
+| NVIDIA 16 GB | RTX 4060 Ti 16 GB, 4070 Ti Super, 4080, 5070 Ti, 5080 | Gemma 4 12B | gpt-oss 20B | Qwen 3.6 Coding | Qwen 4* |
+| NVIDIA 24 GB | RTX 3090, 4090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| NVIDIA 32 GB | RTX 5090 | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| Mac 8 GB | MacBook Air M1–M3 | Qwen 3.5 4B | — | — | — |
+| Mac 16–18 GB | M3/M4/M5, M3 Pro 18 GB | Qwen 3.5 9B | Gemma 4 12B | — | — |
+| Mac 24 GB | M3/M4/M5, M4 Pro 24 GB | Qwen 3.5 9B | gpt-oss 20B | Devstral Small 2 | — |
+| Mac 32–36 GB | M4/M5 32 GB, M3/M4 Max 36 GB | Qwen 3.5 9B | Gemma 4 26B | Qwen 3.6 Coding | — |
+| Mac 48 GB | M4 Pro / M5 Pro 48 GB | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | — |
+| Mac 64 GB+ | M3/M4/M5 Max, Mac Studio | Gemma 4 26B | Qwen 3.8 27B | Qwen 3.6 Coding | Qwen 4 |
+| No GPU < 16 GB | laptop | Qwen 3.5 2B | — | — | — |
+| No GPU 16–48 GB | desktop | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | — |
+| No GPU 48 GB+ | server | Qwen 3.5 4B | Gemma 4 26B | Qwen 3.6 Coding | Qwen 4 |
 
-\* seulement si la RAM suffit (le modèle déborde de la carte graphique vers la RAM ; Qwen 4 demande ~40 Go). Un mode sans gros modèle utilise le modèle du quotidien. Il y a toujours au moins un modèle (repli : Qwen 3.5 0.8B).
+\* only if there is enough RAM (the model spills from the graphics card into RAM; Qwen 4 needs ~40 GB). A mode without a big model uses the everyday model. There is always at least one model (fallback: Qwen 3.5 0.8B).
 
-Modèles et tailles vérifiés sur le registre Ollama, capacités lues sur [ollama.com/library](https://ollama.com/library) (décembre 2026). Dans Réglages → Ta machine, on peut **choisir un autre réglage** : il est alors calculé pour une machine type de ce palier. Ceux de la même famille de machine sont proposés d'abord ; un réglage d'une autre famille (Mac sur un PC NVIDIA…) affiche un avertissement et un bouton pour revenir au réglage recommandé.
+Models and sizes checked on the Ollama registry, capabilities read on [ollama.com/library](https://ollama.com/library) (December 2026). In Settings → Your machine, you can **pick another setup**: it is then computed for a typical machine of that tier. Setups of the same machine family come first; a setup from another family (Mac on an NVIDIA PC…) shows a warning and a button to go back to the recommended one.
 
-Le profil est visible dans Réglages → Ta machine, avec un bouton pour télécharger tous ses modèles. Dans Réglages → Modèles, chaque modèle porte une étiquette pour ta machine : *tient dans ta carte*, *déborde en RAM, plus lent* (MoE), *déborde, très lent* (dense) ou *trop gros*. L'onglet Modèles montre ce qui sert (et à quels modes), ce qui manque, et ce qui est installé sans servir, avec la place qu'on libère en le supprimant. Le modèle d'indexation (EmbeddingGemma, mémoire et dossiers liés) n'y figure pas : il est dans Ta machine, toujours nécessaire. Les autres modèles sont repliés sous « Essayer d'autres modèles », qui ne montre par défaut que les vraies alternatives pour ta machine. Chaque modèle dit à quels modes on le suggère et pour quelle machine il est fait, avec un avertissement s'il irait mal sur la tienne : ce sont des recommandations, le choix reste libre (onglet Modes : recommandé, aussi suggérés, autres). En plus des réglages par machine, la liste propose en option MiMo v2.6 9B, GLM 4.7 Flash, Inkling 2 mini et Nemotron 3.5 Lightning (ajoutés en décembre 2026, pas encore mesurés ici). Un modèle choisi à la main pour un mode reste prioritaire. Les vitesses ne sont mesurées que sur une RTX 4070 Super ; les autres paliers sont estimés.
+The profile is shown in Settings → Your machine, with a button to download all its models. In Settings → Models, each model carries a label for your machine: *fits your card*, *spills into RAM, slower* (MoE), *spills, very slow* (dense) or *too big*. The Models tab shows what is used (and by which modes), what is missing, and what is installed but unused, with the space you'd free by deleting it. The indexing model (EmbeddingGemma, for memory and linked folders) isn't listed there: it lives in Your machine, always needed. Other models are folded under "Try other models", which by default only shows real alternatives for your machine. Each model says which modes it's suggested for and which machine it's made for, with a warning if it would run badly on yours: these are recommendations, the choice stays yours (Modes tab: recommended, also suggested, others). On top of the per-machine setups, the list offers MiMo v2.6 9B, GLM 4.7 Flash, Inkling 2 mini and Nemotron 3.5 Lightning as options (added in December 2026, not measured here yet). A model you pick by hand for a mode always wins. Speeds are only measured on an RTX 4070 Super; the other tiers are estimates.
 
+## Commands
 
-## Commandes
+`make help` lists them by category. The most useful:
 
-`make help` les affiche par catégorie. Les plus utiles :
-
-| Catégorie | Commande | Effet |
+| Category | Command | What it does |
 |---|---|---|
-| Démarrer | `make setup` | Première installation : détecte la machine, remplit `.env`, construit et démarre |
-| | `make up` / `make down` / `make restart` | Démarrer, arrêter, redémarrer (conversations et modèles gardés) |
-| | `make open` | Ouvre l'interface |
-| | `make update` | Récupère la dernière version et reconstruit |
-| Voir ce qui se passe | `make status` | Carte graphique, modèles chargés, part en mémoire graphique |
-| | `make logs` | Journal en direct |
-| | `make models` | Modèles installés et chargés |
-| | `make usage` | Résumé de l'utilisation (modes, vitesses, alertes) |
-| Modèles | `make pack` / `make pull MODEL=…` / `make rm-model MODEL=…` | Comme Réglages → Modèles, en ligne de commande |
-| | `make warmup` | Précharge le modèle du quotidien |
-| Données | `make backup` / `make restore FILE=…` | Sauvegarde ou restauration de la base |
-| | `make password-reset` | Mot de passe oublié : le retire |
-| | `make reindex` | Recalcule l'indexation (après un changement d'`EMBED_MODEL`) |
-| Avancé | `make check-gpu`, `make rebuild`, `make shell`, `make db`… | Voir `make help` |
-| | `make clean` | Libère la place des vieilles images (fait aussi après chaque build ; jamais les conversations ni les modèles) |
+| Start | `make setup` | First install: detects the machine, fills in `.env`, builds and starts |
+| | `make up` / `make down` / `make restart` | Start, stop, restart (conversations and models are kept) |
+| | `make open` | Opens the interface |
+| | `make update` | Gets the latest version and rebuilds |
+| | `make network-open` / `make network-close` | Opens Atelier to your local network (phone), or back to this machine only |
+| See what's going on | `make status` | Graphics card, loaded models, share in graphics memory |
+| | `make logs` | Live log |
+| | `make models` | Installed and loaded models |
+| | `make usage` | Usage summary (modes, speeds, alerts) |
+| Models | `make pack` / `make pull MODEL=…` / `make rm-model MODEL=…` | Same as Settings → Models, from the command line |
+| | `make warmup` | Preloads the everyday model |
+| Data | `make backup` / `make restore FILE=…` | Back up or restore the database |
+| | `make password-reset` | Forgot the password: removes it |
+| | `make reindex` | Rebuilds the index (after changing `EMBED_MODEL`) |
+| Advanced | `make check-gpu`, `make rebuild`, `make shell`, `make db`… | See `make help` |
+| | `make clean` | Frees the space of old images (also done after each build; never conversations or models) |
 
-Il n'y a volontairement pas de commande qui efface tout.
+On purpose, there is no command that wipes everything.
 
 ## Configuration (`.env`)
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Role |
 |---|---|---|
-| `ATELIER_PORT` | `3333` | Port de l'interface |
-| `ATELIER_BIND` | `127.0.0.1` | `0.0.0.0` ouvre l'interface au réseau local (voir « Depuis ton téléphone »). Ollama reste limité à la machine |
-| `OLLAMA_PORT` | `11434` | API Ollama exposée à la machine (VS Code, Continue, OpenCode…) |
-| `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU NVIDIA (`make setup` le passe à `false` sur une machine sans carte NVIDIA) |
-| `WARMUP_MODEL` | *(modèle du quotidien)* | Modèle préchargé au démarrage. Vide = le modèle du quotidien du profil matériel. Un message pour un autre modèle annule le préchargement |
-| `EMBED_MODEL` | `embeddinggemma` | Modèle d'embeddings |
-| `SEARXNG_URL` | *(vide)* | Vide = le SearXNG du compose ; sinon l'URL d'un autre SearXNG (format json activé). DuckDuckGo reste le repli |
-| `SEARXNG_SECRET` | *(générée)* | Clé du SearXNG du compose, créée par `make init` / `make up` |
-| `CONTEXT_TOKENS` | `32768` | Fenêtre de contexte envoyée au modèle |
-| `AUTO_COMPACT_PERCENT` | `75` | Seuil de compactage automatique |
-| `OLLAMA_KEEP_ALIVE` | `60m` | Durée pendant laquelle un modèle reste en VRAM |
-| `AUTO_MEMORY` | `true` | Extraction automatique des faits durables |
-| `ATELIER_MOUNTS` | *(vide)* | Disques ou dossiers accessibles aux chemins liés, séparés par `;` (ex. `C:\;F:\`, ou `/home/moi` sous Linux et macOS), montés en lecture seule |
-| `ATELIER_HOST_OS` | *(détecté)* | `windows`, `linux` ou `macos` : sert à convertir les chemins liés |
-| `ATELIER_GPU` | *(détecté)* | `nvidia`, `apple` ou `none` |
-| `ATELIER_HW_GPU_NAME`, `ATELIER_HW_VRAM_MB`, `ATELIER_HW_RAM_MB` | *(détectés)* | Nom de la carte, mémoire graphique et RAM, en Mo. Sur Mac, le container ne voit pas la machine : ce sont ces valeurs qui choisissent les modèles |
-| `ATELIER_OLLAMA` | *(vide)* | `external` = utiliser l'Ollama de la machine au lieu de celui du container (Mac) |
-| `ATELIER_OLLAMA_URL` | *(vide)* | Adresse de cet Ollama, ex. `http://host.docker.internal:11434` |
+| `ATELIER_PORT` | `3333` | Interface port |
+| `ATELIER_BIND` | `127.0.0.1` | `0.0.0.0` opens the interface to your local network (see "From your phone"). Ollama stays limited to the machine |
+| `OLLAMA_PORT` | `11434` | Ollama API exposed to the machine (VS Code, Continue, OpenCode…) |
+| `ATELIER_REQUIRE_GPU` | `true` | Refuses to start without an NVIDIA GPU (`make setup` sets it to `false` on a machine without an NVIDIA card) |
+| `WARMUP_MODEL` | *(everyday model)* | Model preloaded at startup. Empty = the everyday model of the hardware profile. A message for another model cancels the preload |
+| `EMBED_MODEL` | `embeddinggemma` | Embeddings model |
+| `SEARXNG_URL` | *(empty)* | Empty = the compose's SearXNG; otherwise the URL of another SearXNG (json format enabled). DuckDuckGo stays the fallback |
+| `SEARXNG_SECRET` | *(generated)* | Key of the compose's SearXNG, created by `make init` / `make up` |
+| `CONTEXT_TOKENS` | `32768` | Context window sent to the model |
+| `AUTO_COMPACT_PERCENT` | `75` | Automatic compaction threshold |
+| `OLLAMA_KEEP_ALIVE` | `60m` | How long a model stays in graphics memory |
+| `AUTO_MEMORY` | `true` | Automatic extraction of lasting facts |
+| `ATELIER_MOUNTS` | *(empty)* | Drives or folders linked paths can reach, separated by `;` (e.g. `C:\;D:\`, or `/home/me` on Linux and macOS), mounted read-only |
+| `ATELIER_HOST_OS` | *(detected)* | `windows`, `linux` or `macos`: used to convert linked paths |
+| `ATELIER_GPU` | *(detected)* | `nvidia`, `apple` or `none` |
+| `ATELIER_HW_GPU_NAME`, `ATELIER_HW_VRAM_MB`, `ATELIER_HW_RAM_MB` | *(detected)* | Card name, graphics memory and RAM, in MB. On a Mac the container can't see the machine: these values pick the models |
+| `ATELIER_OLLAMA` | *(empty)* | `external` = use the machine's Ollama instead of the container's (Mac) |
+| `ATELIER_OLLAMA_URL` | *(empty)* | Address of that Ollama, e.g. `http://host.docker.internal:11434` |
 
-Les valeurs *détectées* sont écrites par `make setup`. Si une détection est fausse, corrige-la puis lance `make restart`.
+*Detected* values are written by `make setup`. If a detection is wrong, fix it and run `make restart`.
 
-Le prompt système de base est dans `config/system.md`. Il est monté en lecture seule et relu à chaque message : tu peux le modifier puis lancer `make restart`.
+The base system prompt is in `config/system.md`. It is mounted read-only and read again for each message: you can edit it, then run `make restart`.
 
-## Dossiers et fichiers liés
+## Linked folders and files
 
-Pour qu'Atelier lise un dossier de code ou de notes sans rien téléverser :
+To let Atelier read a code or notes folder without uploading anything:
 
-1. Dans `.env`, liste les disques qu'il peut atteindre : `ATELIER_MOUNTS=C:\;F:\`, puis `make up`. Ils sont montés **en lecture seule** sous `/host` (`F:\dev` → `/host/f/dev`). Docker fixe les montages au démarrage du container : monter des disques entiers évite de redémarrer à chaque nouveau chemin.
-2. Dans une conversation : bouton 🔗 à côté du trombone, colle un chemin (`F:\dev\monprojet`). Dans un projet : section « Dossiers et fichiers liés » du panneau, valable pour toutes ses conversations.
+1. In `.env`, list the drives it may reach: `ATELIER_MOUNTS=C:\;D:\`, then `make up`. They are mounted **read-only** under `/host` (`D:\projects` → `/host/d/projects`). Docker fixes mounts when the container starts: mounting whole drives saves a restart for each new path.
+2. In a conversation: the 🔗 button next to the paperclip, paste a path (`D:\projects\myapp`). In a project: the "Linked folders and files" section of its panel, valid for all its conversations.
 
-Le modèle reçoit alors trois outils, `list_files`, `read_file` (numéros de ligne) et `search_files`, ainsi que les passages pertinents pour chaque message. Les dossiers liés sont indexés en fond ; seuls les fichiers modifiés sont relus.
+The model then gets three tools, `list_files`, `read_file` (with line numbers) and `search_files`, plus the relevant passages for each message. Linked folders are indexed in the background; only changed files are read again.
 
-Garde-fous :
-- le modèle ne lit **que ce qui est lié**, jamais le reste des disques montés (liens symboliques et `..` vérifiés) ;
-- les emplacements sensibles sont **toujours refusés**, même dans un dossier lié : `.ssh`, `.gnupg`, `.aws`, `AppData`, `.git`, `.env` (sauf `.env.example`), clés (`*.pem`, `id_rsa`…), `.npmrc`, `.netrc`… Le modèle a aussi le web : une page piégée pourrait lui demander de lire une clé puis de l'envoyer dans une recherche ;
-- ignorés : `node_modules`, `.git`, `dist`, `build`, binaires, fichiers de plus d'1 Mo, et ce que liste le `.gitignore` du dossier lié ;
-- pas de disque entier : il faut au moins un dossier (`F:\dev`, pas `F:\`).
+Guardrails:
+- the model reads **only what is linked**, never the rest of the mounted drives (symlinks and `..` are checked);
+- sensitive locations are **always refused**, even inside a linked folder: `.ssh`, `.gnupg`, `.aws`, `AppData`, `.git`, `.env` (except `.env.example`), keys (`*.pem`, `id_rsa`…), `.npmrc`, `.netrc`… The model also has the web: a booby-trapped page could ask it to read a key and send it in a search;
+- ignored: `node_modules`, `.git`, `dist`, `build`, binaries, files over 1 MB, and whatever the linked folder's `.gitignore` lists;
+- no whole drive: at least one folder is needed (`D:\projects`, not `D:\`).
 
-Les lecteurs virtuels (Google Drive) apparaissent vides dans Docker.
+Virtual drives (Google Drive) show up empty in Docker.
 
-## Raccourcis
+## Shortcuts
 
-- `Ctrl K` : rechercher dans l'historique
-- `Ctrl Maj O` : nouvelle conversation
-- `Ctrl 1…8` : changer de mode (`Ctrl 1` = Auto)
-- `Entrée` : envoyer · `Maj Entrée` : nouvelle ligne
-- Pendant une réponse : `Entrée` met le message en file (il partira à la fin, avec les autres) · `Ctrl Entrée` (ou `Entrée` sur un champ vide) arrête la réponse et repart avec tout
-- Glisser-déposer ou coller des fichiers texte/code : ils sont joints au message
+- `Ctrl K`: search history
+- `Ctrl Shift O`: new conversation
+- `Ctrl 1…8`: switch mode (`Ctrl 1` = Auto)
+- `Enter`: send · `Shift Enter`: new line
+- During an answer: `Enter` queues the message (it goes out at the end, with the others) · `Ctrl Enter` (or `Enter` on an empty field) stops the answer and restarts with everything
+- Drag and drop or paste text/code files: they are attached to the message
 
-## Utiliser les modèles depuis ton éditeur
+## Using the models from your editor
 
-L'API Ollama est exposée sur `http://localhost:11434`, en local uniquement. Dans Continue, Cline ou OpenCode, choisis le fournisseur « Ollama » avec cette URL. Les modèles téléchargés dans Atelier y sont directement disponibles.
+The Ollama API is exposed on `http://localhost:11434`, locally only. In Continue, Cline or OpenCode, pick the "Ollama" provider with that URL. Models downloaded in Atelier are available there right away.
 
-## Développement
+## From your phone
+
+Atelier only answers on the machine itself by default.
+
+1. Run `make network-open`: it opens the interface to your local network, restarts and prints the address to use (`make network-close` goes back to this machine only).
+2. Optional: in **Settings → General**, set a password; each device asks for it once a year. Without one, anyone on your Wi-Fi can open Atelier.
+3. On the phone (same Wi-Fi): open the address `make network-open` printed, e.g. `http://192.168.x.x:3333`.
+
+On Windows, if the page doesn't open, allow the port in the firewall (PowerShell as administrator):
+`New-NetFirewallRule -DisplayName "Atelier" -Direction Inbound -LocalPort 3333 -Protocol TCP -Action Allow -Profile Private`
+
+Forgot the password: `make password-reset` removes it.
+
+## Development
 
 ```bash
 npm install
-npm test                                    # tests des fonctions pures
-node test/fake-ollama.mjs 11555 &           # faux Ollama, sans GPU
+npm test                                    # tests of the pure functions
+node test/fake-ollama.mjs 11555 &           # fake Ollama, no GPU needed
 OLLAMA_URL=http://127.0.0.1:11555 ATELIER_DATA_DIR=.data npm run dev
 ```
 
-## Depuis ton téléphone
+## Security
 
-1. Dans `.env`, mets `ATELIER_BIND=0.0.0.0`, puis `make restart`.
-2. Dans **Réglages → Général**, mets un mot de passe : il sera demandé une fois par an sur chaque appareil.
-3. Sur le téléphone (même Wi-Fi) : `http://<adresse-du-pc>:3333` (sous Windows, l'adresse est dans `ipconfig`, ligne IPv4).
-
-Sous Windows, si la page ne s'ouvre pas, autorise le port dans le pare-feu (PowerShell en administrateur) :
-`New-NetFirewallRule -DisplayName "Atelier" -Direction Inbound -LocalPort 3333 -Protocol TCP -Action Allow -Profile Private`
-
-Mot de passe oublié : `make password-reset` le retire.
-
-## Sécurité
-
-- Tout écoute sur `127.0.0.1` seulement, sauf l'interface si tu l'ouvres au réseau local (`ATELIER_BIND`) : elle est alors protégée par le mot de passe (empreinte scrypt en base, jamais le mot de passe lui-même ; session par cookie httpOnly, invalidée quand le mot de passe change ; essais ratés freinés). Le réseau local n'est pas chiffré (http) : à réserver à un Wi-Fi de confiance.
-- `fetch_url` refuse les adresses privées et locales (anti-SSRF, redirections revérifiées).
-- Les données ne quittent la machine que pour les recherches web que le modèle décide de faire.
-- Les disques liés sont montés en lecture seule ; le modèle ne lit que les chemins liés, jamais les fichiers sensibles (voir « Dossiers et fichiers liés »).
+- Everything listens on `127.0.0.1` only, except the interface if you open it to your local network (`ATELIER_BIND`): it is then protected by the password (scrypt hash in the database, never the password itself; httpOnly cookie session, invalidated when the password changes; failed attempts slowed down). The local network isn't encrypted (http): keep it to a Wi-Fi you trust.
+- `fetch_url` refuses private and local addresses (anti-SSRF, redirects checked again).
+- Data only leaves the machine for the web searches the model decides to make.
+- Linked drives are mounted read-only; the model only reads linked paths, never sensitive files (see "Linked folders and files").
