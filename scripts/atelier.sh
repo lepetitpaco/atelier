@@ -63,7 +63,7 @@ gen_mounts() {
     # Ollama sur la machine (Mac) : le port 11434 est déjà le sien, on ne publie que l'interface
     if [ "$ext" = external ]; then
       echo "    ports: !override"
-      echo "      - \"127.0.0.1:\${ATELIER_PORT:-3333}:3000\""
+      echo "      - \"\${ATELIER_BIND:-127.0.0.1}:\${ATELIER_PORT:-3333}:3000\""
     fi
     [ -z "$list" ] && return 0
     echo "    volumes:"
@@ -178,8 +178,8 @@ wait_ready() {
 
 cmd_status() {
   running || die "Le container ne tourne pas (make up, puis make logs)"
-  cnode <<'JS' || die "L'interface ne répond pas (make logs)"
-const d = await (await fetch("http://127.0.0.1:3000/api/health")).json();
+  { echo "$AUTH_JS"; cat <<'JS'; } | cnode || die "L'interface ne répond pas (make logs)"
+const d = await (await fetch("http://127.0.0.1:3000/api/health", { headers: H })).json();
 const g = d.gpu;
 const go = (mb) => (mb / 1024).toFixed(1);
 console.log("  GPU      :", g ? `${g.name} · ${go(g.vramUsedMb)}/${go(g.vramTotalMb)} Go` : "aucun");
@@ -192,13 +192,17 @@ console.log("  Web      :", d.web);
 JS
 }
 
+# Session pour les appels de l'API depuis le container quand un mot de passe est défini (#29) :
+# calculée dans le container depuis la base, comme le fait l'appli (lib/auth.ts) ; rien ne passe par le shell.
+AUTH_JS='const H=(()=>{try{const g=process.getBuiltinModule;const D=g("node:module").createRequire("/app/")("better-sqlite3");const r=new D("/data/atelier.db",{readonly:true}).prepare("SELECT value FROM settings WHERE key=?").get("authSecret");const s=r&&JSON.parse(r.value);return s?{cookie:"atelier_session="+g("node:crypto").createHmac("sha256",s).update("atelier-session-v1").digest("base64url")}:{}}catch{return{}}})();'
+
 cmd_pack() {
   need_running
   local models=("$@")
   if [ ${#models[@]} -eq 0 ]; then
     # Pack du profil matériel de cette machine (lib/profiles.ts)
     local pack
-    pack=$(compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(d=>console.log(d.profile.tier+"|"+d.profile.pack.join(" "))).catch(()=>{})' 2>/dev/null)
+    pack=$(compose exec -T "$SVC" node -e "$AUTH_JS"'fetch("http://127.0.0.1:3000/api/profile",{headers:H}).then(r=>r.json()).then(d=>console.log(d.profile.tier+"|"+d.profile.pack.join(" "))).catch(()=>{})' 2>/dev/null)
     if [ -n "$pack" ]; then
       ok "Profil ${pack%%|*} : ${pack#*|}"
       read -ra models <<<"${pack#*|}"
@@ -235,9 +239,9 @@ cmd_gpu()   { if external_ollama; then echo "Mac : la mémoire et le GPU se voie
 cmd_shell() { need_running; cexec bash; }
 
 cmd_warmup() {
-  cnode <<'JS' || die "Préchargement impossible (make logs)"
+  { echo "$AUTH_JS"; cat <<'JS'; } | cnode || die "Préchargement impossible (make logs)"
 const r = await fetch("http://127.0.0.1:3000/api/models/warmup", {
-  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wait: true }),
+  method: "POST", headers: { "content-type": "application/json", ...H }, body: JSON.stringify({ wait: true }),
 });
 const d = await r.json();
 console.log(`  ${d.model} : ${d.state}` + (d.gpuPercent != null ? ` · ${d.gpuPercent} % en VRAM` : ""));
@@ -342,6 +346,13 @@ cmd_backup() {
   compose exec -T "$SVC" rm -f "/data/$f"
   [ $rc -eq 0 ] || die "Sauvegarde échouée"
   ok "Sauvegarde : $BACKUP_DIR/$f"
+}
+
+cmd_password_reset() {
+  need_running
+  # Mot de passe oublié (#29) : retire l'empreinte et le secret de session ; Atelier s'ouvre de nouveau sans rien demander.
+  compose exec -T "$SVC" node -e "const d=require('/app/node_modules/better-sqlite3')('/data/atelier.db');d.prepare(\"UPDATE settings SET value='null' WHERE key IN ('authHash','authSecret')\").run()" >/dev/null     || die "Impossible de retirer le mot de passe"
+  ok "Mot de passe retiré : remets-en un dans Réglages → Général."
 }
 
 cmd_restore() {
@@ -505,7 +516,7 @@ cmd_setup() {
   wait_ready
 
   # Profil choisi pour cette machine (les modèles se téléchargent dans l'interface)
-  compose exec -T "$SVC" node -e 'fetch("http://127.0.0.1:3000/api/profile").then(r=>r.json()).then(({profile:p})=>{
+  compose exec -T "$SVC" node -e "$AUTH_JS"'fetch("http://127.0.0.1:3000/api/profile",{headers:H}).then(r=>r.json()).then(({profile:p})=>{
     const s=[["Discuter, coder, web",p.daily],["Réfléchir",p.modes.reflechi],["Gros code",p.modes.code_plus],["Recherches longues",p.modes.deep]];
     console.log("\n  Réglage recommandé : "+p.tier);
     for (const [k,v] of s) console.log("   · "+k.padEnd(22)+v);

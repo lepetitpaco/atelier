@@ -9,6 +9,7 @@ import { planModels, sameName } from "@/lib/modelplan";
 import { MODE_ICONS } from "./icons";
 import { useT } from "./I18n";
 import { MachineSetup } from "./MachineSetup";
+import { PasswordPanel } from "./PasswordPanel";
 import { ModelCard } from "./ModelCard";
 import { useModels, type ModelsState } from "./useModels";
 
@@ -87,6 +88,7 @@ export function SettingsPage() {
                   </label>
                 </section>
               )}
+              {tab === "general" && <PasswordPanel />}
             </>
           )}
         </main>

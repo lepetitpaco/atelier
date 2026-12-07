@@ -12,7 +12,7 @@ export BACKUP_DIR ?= backups
 
 .DEFAULT_GOAL := help
 .PHONY: help setup install init check-docker check-gpu build rebuild up down restart logs ps status \
-	pack pull rm-model models gpu warmup open shell db usage usage-export backup restore reindex clean update nuke
+	pack pull rm-model models gpu warmup open shell db usage usage-export backup restore password-reset reindex clean update nuke
 
 help: ## Affiche cette aide
 	$(RUN) help
@@ -107,6 +107,9 @@ backup: ## Sauvegarde la base → backups/atelier_AAAAMMJJ_HHMMSS.db
 
 restore: ## Restaure : make restore FILE=backups/atelier_xxx.db (remplace tout)
 	$(RUN) restore "$(FILE)"
+
+password-reset: ## Mot de passe oublié : le retire (à remettre dans Réglages → Général)
+	$(RUN) password_reset
 
 clean: ## Supprime images orphelines et vieux cache de build (jamais les volumes)
 	$(RUN) clean
