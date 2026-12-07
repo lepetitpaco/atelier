@@ -65,6 +65,10 @@ Examples: 8 GB NVIDIA card → Qwen 3.5 9B; 12 GB (RTX 4070) → Qwen 3.5 9B + G
 | `make backup` / `make restore FILE=…` | Back up or restore the database |
 | `make update` | `git pull` and rebuild |
 
+## From your phone
+
+Set `ATELIER_BIND=0.0.0.0` in `.env`, run `make restart`, then set a password in **Settings → General**. On the phone (same Wi-Fi): `http://<your-pc-address>:3333`. On Windows, if it doesn't open, allow port 3333 in the firewall (admin PowerShell): `New-NetFirewallRule -DisplayName "Atelier" -Direction Inbound -LocalPort 3333 -Protocol TCP -Action Allow -Profile Private`. Forgot the password: `make password-reset`. Plain http: only on a Wi-Fi you trust.
+
 ## Linked folders
 
 To let Atelier read a code or notes folder without uploading anything: list the drives or folders it may reach in `.env` (`ATELIER_MOUNTS=C:\;F:\` on Windows, `ATELIER_MOUNTS=/home/you` on Linux, `/Users/you` on macOS), then `make up`. They are mounted **read-only**. Then link a folder in a conversation (🔗 button) or in a project.

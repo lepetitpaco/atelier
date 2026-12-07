@@ -184,6 +184,7 @@ Le profil est visible dans Réglages → Ta machine, avec un bouton pour téléc
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `ATELIER_PORT` | `3333` | Port de l'interface |
+| `ATELIER_BIND` | `127.0.0.1` | `0.0.0.0` ouvre l'interface au réseau local (voir « Depuis ton téléphone »). Ollama reste limité à la machine |
 | `OLLAMA_PORT` | `11434` | API Ollama exposée à la machine (VS Code, Continue, OpenCode…) |
 | `ATELIER_REQUIRE_GPU` | `true` | Refuse de démarrer sans GPU NVIDIA (`make setup` le passe à `false` sur une machine sans carte NVIDIA) |
 | `WARMUP_MODEL` | *(modèle du quotidien)* | Modèle préchargé au démarrage. Vide = le modèle du quotidien du profil matériel. Un message pour un autre modèle annule le préchargement |
@@ -244,9 +245,20 @@ node test/fake-ollama.mjs 11555 &           # faux Ollama, sans GPU
 OLLAMA_URL=http://127.0.0.1:11555 ATELIER_DATA_DIR=.data npm run dev
 ```
 
+## Depuis ton téléphone
+
+1. Dans `.env`, mets `ATELIER_BIND=0.0.0.0`, puis `make restart`.
+2. Dans **Réglages → Général**, mets un mot de passe : il sera demandé une fois par an sur chaque appareil.
+3. Sur le téléphone (même Wi-Fi) : `http://<adresse-du-pc>:3333` (sous Windows, l'adresse est dans `ipconfig`, ligne IPv4).
+
+Sous Windows, si la page ne s'ouvre pas, autorise le port dans le pare-feu (PowerShell en administrateur) :
+`New-NetFirewallRule -DisplayName "Atelier" -Direction Inbound -LocalPort 3333 -Protocol TCP -Action Allow -Profile Private`
+
+Mot de passe oublié : `make password-reset` le retire.
+
 ## Sécurité
 
-- Tout écoute sur `127.0.0.1` seulement.
+- Tout écoute sur `127.0.0.1` seulement, sauf l'interface si tu l'ouvres au réseau local (`ATELIER_BIND`) : elle est alors protégée par le mot de passe (empreinte scrypt en base, jamais le mot de passe lui-même ; session par cookie httpOnly, invalidée quand le mot de passe change ; essais ratés freinés). Le réseau local n'est pas chiffré (http) : à réserver à un Wi-Fi de confiance.
 - `fetch_url` refuse les adresses privées et locales (anti-SSRF, redirections revérifiées).
 - Les données ne quittent la machine que pour les recherches web que le modèle décide de faire.
 - Les disques liés sont montés en lecture seule ; le modèle ne lit que les chemins liés, jamais les fichiers sensibles (voir « Dossiers et fichiers liés »).

@@ -13,7 +13,8 @@ services:
     image: atelier:latest
     container_name: atelier
     ports:
-      - "127.0.0.1:${ATELIER_PORT:-3333}:3000"
+      # ATELIER_BIND=0.0.0.0 ouvre l'interface au réseau local (téléphone) : mettre un mot de passe dans Réglages → Général.
+      - "${ATELIER_BIND:-127.0.0.1}:${ATELIER_PORT:-3333}:3000"
       - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
     env_file:
       - path: .env
