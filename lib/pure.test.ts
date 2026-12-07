@@ -302,7 +302,8 @@ test("Auto mode: rules, model output, no stepping down the lineup", () => {
   assert.equal(ruleRoute("merci !")?.mode, "rapide");
   assert.equal(ruleRoute("Comment marche une pompe à chaleur ?"), null); // up to the model to decide
 
-  assert.deepEqual(parseRoute('{"mode":"reflechi","raison":"problème de logique"}'), { mode: "reflechi", reason: "problème de logique", by: "modèle" });
+  assert.deepEqual(parseRoute('{"mode":"reflechi","reason":"logic problem"}'), { mode: "reflechi", reason: "logic problem", by: "modèle" });
+  assert.deepEqual(parseRoute('{"mode":"reflechi","raison":"problème de logique"}'), { mode: "reflechi", reason: "problème de logique", by: "modèle" }); // older key
   assert.equal(parseRoute('{"mode":"deep","raison":"x"}'), null); // never chosen on its own
   assert.equal(parseRoute("pas du json"), null);
 
@@ -317,8 +318,9 @@ test("Auto mode: rules, model output, no stepping down the lineup", () => {
 
 test("working memory and reading notes: sources, choice of reads, notes, block", () => {
   assert.equal(sourceOf({ tool_name: "read_file", content: "F:\\dev\\x\\lib\\agent.ts (lignes 1-312 sur 312)\n    1  /**" }), "F:\\dev\\x\\lib\\agent.ts");
+  assert.equal(sourceOf({ tool_name: "read_file", content: "D:\\projects\\x\\lib\\agent.ts (lines 1-312 of 312)\n    1  /**" }), "D:\\projects\\x\\lib\\agent.ts");
   assert.equal(sourceOf({ tool_name: "fetch_url", content: "# Titre\nhttps://exemple.fr/page\n\ntexte" }), "https://exemple.fr/page");
-  assert.match(sourceOf({ tool_name: "web_search", content: "[1] Résultat" }), /^web_search : /);
+  assert.match(sourceOf({ tool_name: "web_search", content: "[1] Résultat" }), /^web_search: /);
 
   const big = "x".repeat(2000);
   const rows = [
@@ -339,7 +341,7 @@ test("working memory and reading notes: sources, choice of reads, notes, block",
 
   assert.equal(memoBlock({ work: "", files: {} }), "");
   const block = memoBlock({ work: "### Objectif\nanalyser", files: { "a.ts": "note a", "b.ts": "note b" } });
-  assert.match(block, /Mémoire de travail/);
+  assert.match(block, /Working memory/);
   assert.match(block, /### a\.ts\nnote a/);
   // Too long: the most recent notes are kept
   const tight = memoBlock({ work: "", files: { "vieux.ts": "v".repeat(500), "recent.ts": "r".repeat(500) } }, 700);

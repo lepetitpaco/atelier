@@ -10,7 +10,8 @@ import { Markdown } from "./Markdown";
 import { ToolChip } from "./ToolChip";
 import { MODE_ICONS } from "./icons";
 
-const FILE_RE = /\n*<fichier nom="([^"]+)">[\s\S]*?<\/fichier>/g;
+// Attached text files: <file name="…"> (and the older <fichier nom="…"> already in the database)
+const FILE_RE = /\n*<(?:file name|fichier nom)="([^"]+)">[\s\S]*?<\/(?:file|fichier)>/g;
 
 /** Separates the typed text from attached files (shown as chips). */
 function splitUser(content: string): { text: string; files: string[] } {

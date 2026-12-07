@@ -48,7 +48,7 @@ http.createServer(async (req, res) => {
     if (!body.stream) {
       const sys = msgs[0]?.content ?? "";
       if (body.format) return json({ message: { role: "assistant", content: JSON.stringify({ facts: /je suis|j'utilise|je code/i.test(msgs[1]?.content ?? "") ? [{ fact: "L'utilisateur code en TypeScript.", scope: "global" }] : [] }) } });
-      if (/titre/i.test(sys)) return json({ message: { role: "assistant", content: "Titre de test" } });
+      if (/titre|\btitle\b/i.test(sys)) return json({ message: { role: "assistant", content: "Titre de test" } });
       return json({ message: { role: "assistant", content: "## Résumé\n- Conversation de test compactée." } });
     }
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });

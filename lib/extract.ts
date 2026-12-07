@@ -166,7 +166,7 @@ async function readXlsx(file: File): Promise<TextPart> {
       }
       rows.push(Array.from(cells, (x) => x ?? ""));
     }
-    parts.push(`## ${names[i] || `Feuille ${i + 1}`}\n${tableToText(rows)}`);
+    parts.push(`## ${names[i] || `Sheet ${i + 1}`}\n${tableToText(rows)}`);
   }
   return { name: file.name, content: parts.join("\n\n").slice(0, MAX_TEXT) };
 }

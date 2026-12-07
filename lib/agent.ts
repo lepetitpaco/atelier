@@ -1,10 +1,10 @@
 /**
- * Boucle agent : le modèle répond en stream, appelle des outils si besoin, on les exécute, on relance,
- * jusqu'à une réponse sans outil (ou la limite du mode). Tout est enregistré au fil de l'eau : un Stop
- * ou un onglet fermé garde la réponse partielle (status « interrupted »).
+ * Agent loop: the model streams its answer, calls tools if needed, we run them and go again,
+ * until an answer without tools (or the mode's limit). Everything is saved as it goes: a Stop
+ * or a closed tab keeps the partial answer (status "interrupted").
  *
- * Contexte envoyé : prompt système (+ addendum du mode) · instructions et fichiers du projet ·
- * mémoire pertinente (globale + projet) · résumé de compactage · messages récents.
+ * Context sent: system prompt (+ mode addendum) · project instructions and files ·
+ * relevant memory (global + project) · compaction summary · recent messages.
  */
 import { cleanImages, hasImages, insertAttachments } from "./attachments";
 import { config, systemPromptBase } from "./config";
@@ -37,25 +37,25 @@ import { asLang, modeLabel, translate, translatePlural, type Key, type Lang } fr
 const g = globalThis as unknown as { __atelierRuns?: Map<string, AbortController> };
 const runs = (g.__atelierRuns ??= new Map());
 
-// ── Contexte intelligent (#14, #15, #16) ────────────────────────────────────
-/** Lectures de fichiers au plus par étape : au-delà, l'outil demande de travailler avec ce qui est lu. */
+// ── Smart context (#14, #15, #16) ───────────────────────────────────────────
+/** Max file reads per step: beyond that, the tool asks to work with what has been read. */
 const READS_PER_STEP = 6;
-/** Part du contexte au-delà de laquelle les vieilles lectures deviennent des notes, en pleine réponse. */
+/** Share of the context above which old reads become notes, mid-answer. */
 const NOTES_AT = 0.6;
-/** Étapes de l'éclaireur (petit modèle) avant que le gros modèle prenne la main. */
+/** Scout steps (small model) before the big model takes over. */
 const SCOUT_STEPS = 4;
-/** Modes essayés en Auto quand le message a des images et que le mode choisi ne les voit pas (#28). */
-const VISION_FALLBACK = ["polyvalent", "rapide", "reflechi"] as const; // jamais Recherche approfondie toute seule (CLAUDE.md)
+/** Modes tried in Auto when the message has images and the chosen mode can't see them (#28). */
+const VISION_FALLBACK = ["polyvalent", "rapide", "reflechi"] as const; // never Deep research on its own (CLAUDE.md)
 const SCOUT_ADDENDUM = [
-  "## Phase de repérage",
-  "Tu es l'éclaireur : un modèle plus puissant répondra ensuite à partir de ce que tu auras lu.",
-  "Explore avec list_files et search_files, puis lis les fichiers utiles à la question (6 par étape au plus).",
-  "N'écris pas d'analyse ni de réponse : quand tu as assez lu, réponds seulement « Repérage terminé. »",
+  "## Scouting phase",
+  "You are the scout: a more powerful model will answer afterwards, based on what you have read.",
+  "Explore with list_files and search_files, then read the files relevant to the question (at most 6 per step).",
+  'Do not write any analysis or answer: when you have read enough, reply only "Scouting done."',
 ].join("\n");
 const AFTER_SCOUT =
-  "Un éclaireur a déjà exploré et lu des fichiers : leurs notes sont dans « Notes de lecture ». Pars de ces notes ; ne relis un fichier que pour vérifier un point précis ou lire ce qui manque vraiment.";
+  'A scout has already explored and read files: its notes are under "Reading notes". Start from these notes; reread a file only to check a specific point or to read what is really missing.';
 const RECALL_HINT =
-  "Des messages anciens de cette conversation ne te sont plus envoyés (voir le résumé et la mémoire de travail). Pour retrouver un détail précis, utilise search_history avec this_conversation: true.";
+  "Older messages of this conversation are no longer sent to you (see the summary and the working memory). To find a specific detail, use search_history with this_conversation: true.";
 
 export function stopRun(conversationId: string): boolean {
   const c = runs.get(conversationId);
@@ -67,23 +67,23 @@ export function stopRun(conversationId: string): boolean {
 export const isRunning = (conversationId: string) => runs.has(conversationId);
 
 function dateLine() {
-  return `Date et heure actuelles : ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short", timeZone: process.env.TZ || "Europe/Paris" })}.`;
+  return `Current date and time: ${new Date().toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", timeZone: process.env.TZ || "Europe/Paris" })}.`;
 }
 
 export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): AsyncGenerator<StreamEvent> {
   const content = (req.content ?? "").trim();
-  // Langue de l'interface (#23) : seulement pour les statuts et erreurs affichés ; les consignes
-  // envoyées au modèle restent en français.
+  // Interface language (#23): only for the statuses and errors shown; the instructions
+  // sent to the model are in English, and the model answers in the user's language.
   const lang = asLang(req.lang);
   const tr = (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
 
-  // ── Conversation, mode, modèle ─────────────────────────────────────────
+  // ── Conversation, mode, model ──────────────────────────────────────────
   let conv = req.conversationId ? getConversation(req.conversationId) : null;
   if (req.conversationId && !conv) {
     yield { type: "error", message: tr("server.convNotFound") };
     return;
   }
-  // Mode Auto (#8) : l'aiguilleur choisit le mode de ce message ; la conversation reste en « auto »
+  // Auto mode (#8): the router picks this message's mode; the conversation stays on "auto"
   const requested = req.mode ?? conv?.mode ?? "polyvalent";
   let route: Route | null = null;
   let mode: Mode;
@@ -95,7 +95,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     route = await routeMessage(routeText, { previousModel: conv?.model, hasLinks });
     mode = getMode(route.mode);
   } else mode = getMode(requested);
-  // Images jointes (#28) : en Auto, un mode dont le modèle les voit ; sinon on prévient (elles seront annoncées en texte)
+  // Attached images (#28): in Auto, a mode whose model sees them; otherwise we warn (they'll be mentioned in text)
   const images = cleanImages(req.images);
   const regenImages = !!req.regenerateFrom && !!conv && hasImages(conv.id, req.regenerateFrom);
   const withImages = images.length > 0 || regenImages;
@@ -120,7 +120,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   const project = getProject(conv.project_id);
   const webEnabled = req.web === false ? false : mode.web !== false;
 
-  // ── Message utilisateur ────────────────────────────────────────────────
+  // ── User message ───────────────────────────────────────────────────────
   let userText = content;
   let userMessageId: number | null = null;
   if (req.regenerateFrom) {
@@ -148,7 +148,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   if (route) yield { type: "status", text: tr("status.auto", { mode: modeLabel(mode, lang), reason: route.reason }) };
   if (visionNote) yield { type: "status", text: visionNote };
 
-  // ── Chemins liés envoyés avec le message (nouvelle conversation) ───────
+  // ── Linked paths sent with the message (new conversation) ──────────────
   for (const p of (req.links ?? []).slice(0, 20)) {
     try {
       await addLink(p, { conversationId: convId });
@@ -163,18 +163,18 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
   const onClientAbort = () => controller.abort();
   clientSignal.addEventListener("abort", onClientAbort);
 
-  // Un préchargement d'un autre modèle ferait attendre ce message derrière lui
+  // A warmup of another model would make this message wait behind it
   cancelWarmup(model);
 
   const started = Date.now();
   const stats: RunStats = { model, mode: mode.id, outputTokens: 0, ...(route ? { auto: { reason: route.reason, by: route.by, suggest: route.suggest } } : {}) };
   let lastAnswer = "";
   let lastMessageId: number | null = null;
-  // Pour le journal d'utilisation (lib/usage.ts)
+  // For the usage log (lib/usage.ts)
   const log = { status: "ok" as "ok" | "interrupted" | "error", error: undefined as string | undefined, answerChars: 0, steps: 0, tools: [] as string[], toolErrors: 0, compacted: false, contextPercent: undefined as number | undefined, notes: 0, notesMs: 0, truncated: false };
 
   try {
-    // ── Contexte fixe de la réponse ──────────────────────────────────────
+    // ── Fixed context of the answer ──────────────────────────────────────
     const [memories, knowledge] = await Promise.all([
       searchMemories(userText, { projectId: conv.project_id, limit: 8 }).catch(() => []),
       project ? projectKnowledge(project.id, userText).catch(() => ({ text: "", sources: [] as string[] })) : Promise.resolve({ text: "", sources: [] as string[] }),
@@ -189,18 +189,18 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     const baseSystem = [
       systemPromptBase(),
       dateLine(),
-      mode.addendum ? `## Mode « ${mode.label} »\n${mode.addendum}` : "",
-      webEnabled ? "" : "Le web est désactivé : n'utilise pas web_search ni fetch_url.",
-      project ? `## Projet « ${project.name} »${project.description ? `\n${project.description}` : ""}` : "",
-      project?.instructions ? `## Instructions du projet\n${project.instructions}` : "",
-      knowledge.text ? `## Fichiers du projet (connaissances)\n${knowledge.text}` : "",
+      mode.addendum ? `## Mode "${mode.labelEn ?? mode.label}"\n${mode.addendum}` : "",
+      webEnabled ? "" : "The web is disabled: do not use web_search or fetch_url.",
+      project ? `## Project "${project.name}"${project.description ? `\n${project.description}` : ""}` : "",
+      project?.instructions ? `## Project instructions\n${project.instructions}` : "",
+      knowledge.text ? `## Project files (knowledge)\n${knowledge.text}` : "",
       linked,
       formatMemoriesForPrompt(memories),
     ]
       .filter(Boolean)
       .join("\n\n");
 
-    // ── Compactage automatique si le contexte déborde ────────────────────
+    // ── Automatic compaction if the context overflows ────────────────────
     const usage = usageFor(convId, estimateTokens(baseSystem));
     log.contextPercent = usage.percent;
     if (usage.percent >= config.autoCompactPercent) {
@@ -212,25 +212,25 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
           yield { type: "compacted", count: r.compacted };
         }
       } catch (err) {
-        console.warn("[atelier] compactage auto impossible :", (err as Error).message);
+        console.warn("[atelier] auto compaction failed:", (err as Error).message);
       }
     }
 
     const isFirstExchange = getMessages(convId).filter((m) => m.role === "assistant").length === 0;
     const tools = toolSpecs(webEnabled, links.length > 0);
-    // Modèle pas encore en mémoire : le dire, le chargement peut prendre de quelques secondes à une minute
-    // Le premier modèle à travailler : l'éclaireur s'il y en a un (#14), sinon celui du mode
-    // Éclaireur seulement au premier repérage : la conversation n'a encore lu aucun fichier (#17)
+    // Model not in memory yet: say so, loading can take from a few seconds to a minute
+    // The first model to work: the scout if there is one (#14), otherwise the mode's
+    // Scout only on the first look: the conversation hasn't read any file yet (#17)
     const useScout = !!route?.scout && !getMessages(convId).some((r) => r.role === "tool" && r.id < (userMessageId ?? 0));
     const firstModel = useScout ? getMode("rapide").model : model;
     const inMemory = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, firstModel));
     if (!inMemory) yield { type: "status", text: tr("status.loading", { model: firstModel }) };
     let firstToken = true;
 
-    // Mode Web : la première recherche est faite d'office, la consigne du prompt ne suffit pas (#11).
-    // Enregistrée comme un vrai appel d'outil : le modèle part des résultats et peut chercher encore.
+    // Web mode: the first search is made automatically, the prompt instruction isn't enough (#11).
+    // Saved as a real tool call: the model starts from the results and can search again.
     if (mode.web === "force" && webEnabled) {
-      const query = userText.replace(/<fichier[\s\S]*?<\/fichier>/g, "").trim().slice(0, 200);
+      const query = userText.replace(/<fichier[\s\S]*?<\/fichier>|<file\b[\s\S]*?<\/file>/g, "").trim().slice(0, 200);
       if (query) {
         const args = { query };
         const call: ToolCall = { function: { name: "web_search", arguments: args } };
@@ -251,9 +251,9 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       }
     }
 
-    // Éclaireur puis expert (#14) : pour une grosse demande, le petit modèle explore et ses lectures
-    // deviennent des notes ; le gros modèle part de ces notes au lieu de tout relire.
-    // Seulement pour le premier repérage d'une conversation : s'il y a déjà des notes, on s'en sert
+    // Scout then expert (#14): for a big request, the small model explores and its reads
+    // become notes; the big model starts from these notes instead of rereading everything.
+    // Only for a conversation's first look: if there are already notes, we use them
     const scout = useScout ? { model: getMode("rapide").model, steps: SCOUT_STEPS } : null;
     let phase: "scout" | "expert" = scout ? "scout" : "expert";
     let stepModel = scout ? scout.model : model;
@@ -266,7 +266,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
     }
 
     for (let step = 0; step <= maxSteps; step++) {
-      // Fin du repérage : toutes ses lectures deviennent des notes, puis le gros modèle prend la main
+      // End of scouting: all its reads become notes, then the big model takes over
       if (scout && phase === "scout" && (scoutDone || step >= scout.steps)) {
         const reads = pickNotable(getMessages(convId), userMessageId ?? 0, 0);
         if (reads.length) {
@@ -280,7 +280,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         const ready = (await listLoaded().catch(() => [])).some((l) => sameModel(l.name, model));
         yield { type: "status", text: tr(ready ? "status.deepen" : "status.deepenLoading", { mode: modeLabel(mode, lang), model }) };
       }
-      // Contexte qui se remplit pendant la réponse : les vieilles lectures deviennent des notes (#14)
+      // Context filling up during the answer: old reads become notes (#14)
       if (step > 0 && phase === "expert") {
         const { messages: h0, summary: s0 } = historyFor(convId, await modelSeesImages(stepModel));
         const used = estimateTokens(baseSystem) + estimateTokens(s0 ?? "") + estimateTokens(memoBlock(getMemo(convId))) + estimateMessages(h0);
@@ -299,10 +299,10 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       const system = [baseSystem, phase === "scout" ? SCOUT_ADDENDUM : scout ? AFTER_SCOUT : "", summaryBlock(summary), memoBlock(getMemo(convId)), summary ? RECALL_HINT : ""]
         .filter(Boolean)
         .join("\n\n");
-      const budget = config.contextTokens - estimateTokens(system) - 2048; // marge pour la réponse
+      const budget = config.contextTokens - estimateTokens(system) - 2048; // margin for the answer
       const messages: OllamaMessage[] = [{ role: "system", content: system }, ...trimHistory(hist, Math.max(2048, budget))];
       const allowTools = step < maxSteps && !retriedEmpty;
-      if (retriedEmpty) messages.push({ role: "user", content: "Réponds maintenant à ma question à partir de ce que tu as lu, sans appeler d'outil." });
+      if (retriedEmpty) messages.push({ role: "user", content: "Now answer my question based on what you have read, without calling any tool, in the language of our conversation." });
       log.steps = step + 1;
 
       let text = "";
@@ -323,7 +323,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
             stats.firstTokenMs = Date.now() - started;
             firstToken = false;
           }
-          // L'éclaireur ne répond pas (#17) : son texte n'est ni diffusé ni gardé, seuls ses outils comptent
+          // The scout doesn't answer (#17): its text is neither streamed nor kept, only its tools count
           if (m?.thinking && phase === "expert") {
             thinking += m.thinking;
             yield { type: "thinking", text: m.thinking };
@@ -334,7 +334,7 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
           }
           if (m?.tool_calls?.length) calls.push(...m.tool_calls);
           if (chunk.done && chunk.done_reason === "length") {
-            // Contexte plein : la réponse est coupée, le dire (#17)
+            // Context full: the answer is cut off, say so (#17)
             log.truncated = true;
             yield { type: "status", text: tr("status.cutOff") };
           }
@@ -367,10 +367,10 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
       log.answerChars = lastAnswer.length;
       if (!calls.length) {
         if (phase === "scout") {
-          scoutDone = true; // repérage fini : place à l'expert à l'étape suivante
+          scoutDone = true; // scouting done: the expert takes over at the next step
           continue;
         }
-        // Réponse finale vide (#17) : une relance, sans outils, pour obtenir la réponse
+        // Empty final answer (#17): one retry, without tools, to get the answer
         if (!text.trim() && !retriedEmpty && step < maxSteps) {
           retriedEmpty = true;
           continue;
@@ -385,11 +385,11 @@ export async function* runChat(req: ChatRequest, clientSignal: AbortSignal): Asy
         const name = call.function?.name ?? "?";
         const args = parseToolArgs(call.function?.arguments);
         yield { type: "tool_call", id, name, args };
-        // Plafond de lectures par étape (#14) : le modèle choisit ce qu'il lit au lieu de tout ouvrir
+        // Read cap per step (#14): the model chooses what it reads instead of opening everything
         const result: ToolResult =
           name === "read_file" && ++readsThisStep > READS_PER_STEP
             ? {
-                content: `Plafond de ${READS_PER_STEP} lectures par étape atteint : cette lecture n'a pas été faite. Travaille avec ce que tu as lu, puis relis ce qui manque à l'étape suivante (search_files aide à cibler).`,
+                content: `Limit of ${READS_PER_STEP} reads per step reached: this read was not done. Work with what you have read, then read what is missing at the next step (search_files helps to target).`,
                 summary: "plafond de lectures par étape",
                 error: false,
               }

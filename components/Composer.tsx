@@ -114,7 +114,7 @@ export const Composer = forwardRef<
 
   /** Text + attachments, then the input is reset. */
   const take = (): [string, string[], ImagePart[]] => {
-    const attached = files.map((f) => `\n\n<fichier nom="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</fichier>`).join("");
+    const attached = files.map((f) => `\n\n<file name="${f.name}">\n\`\`\`${langFromName(f.name)}\n${f.content}\n\`\`\`\n</file>`).join("");
     const out: [string, string[], ImagePart[]] = [`${text.trim()}${attached}`, conversationId ? [] : pending.map((p) => p.path), images];
     setText("");
     setFiles([]);

@@ -1,8 +1,8 @@
 /**
- * Tâches de fond après une réponse : embeddings, titre, mémoire automatique.
- * Une seule file, et toujours avec le modèle déjà chargé (pas de rechargement en VRAM = pas d'attente).
- * Même taille de contexte que la conversation (num_ctx par défaut) : en changer ferait recharger le
- * modèle par Ollama, deux fois par réponse (constaté dans les journaux, voir #5).
+ * Background tasks after a reply: embeddings, title, automatic memory.
+ * A single queue, always with the model already loaded (no VRAM reload = no wait).
+ * Same context size as the conversation (default num_ctx): changing it would make Ollama reload the
+ * model, twice per reply (seen in the logs, see #5).
  */
 import { config } from "./config";
 import { db } from "./db";
@@ -27,7 +27,7 @@ export function afterAnswer(opts: {
   isFirstExchange: boolean;
 }) {
   enqueue("embeddings", () => embedPendingMessages(opts.conversationId));
-  // Mémoire de travail de la conversation (#15) : après chaque réponse qui a du contenu
+  // Conversation working memory (#15): after every reply that has content
   if (opts.answerText.trim()) enqueue("mémoire de travail", () => updateWorkMemo(opts.conversationId, opts.model, opts.userText, opts.answerText));
   if (opts.isFirstExchange) enqueue("titre", () => generateTitle(opts.conversationId, opts.model, opts.userText, opts.answerText));
   if (config.autoMemory && opts.answerText.trim()) {
@@ -35,7 +35,7 @@ export function afterAnswer(opts: {
   }
 }
 
-/** Nettoie un titre renvoyé par le modèle. Pure, testée. */
+/** Cleans a title returned by the model. Pure, tested. */
 export function cleanTitle(raw: string): string {
   const line =
     raw
@@ -55,9 +55,9 @@ export async function generateTitle(conversationId: string, model: string, userT
     messages: [
       {
         role: "system",
-        content: "Donne un titre à cette conversation. Réponds UNIQUEMENT par le titre : 3 à 6 mots, langue de l'utilisateur, sans guillemets ni point final.",
+        content: "Give this conversation a title. Reply ONLY with the title: 3 to 6 words, in the language of the user's message, without quotes or a final period.",
       },
-      { role: "user", content: `Utilisateur : ${userText.slice(0, 1200)}\n\nAssistant : ${answerText.slice(0, 1200)}` },
+      { role: "user", content: `User: ${userText.slice(0, 1200)}\n\nAssistant: ${answerText.slice(0, 1200)}` },
     ],
   });
   const title = cleanTitle(raw);
@@ -81,7 +81,7 @@ const MEMORY_SCHEMA = {
 
 export type ExtractedFact = { fact: string; scope: "global" | "project" };
 
-/** Lit la sortie JSON de l'extraction. Pure, testée. */
+/** Reads the JSON output of the extraction. Pure, tested. */
 export function parseFacts(raw: string): ExtractedFact[] {
   try {
     const data = JSON.parse(raw) as { facts?: unknown };
@@ -103,7 +103,7 @@ export function parseFacts(raw: string): ExtractedFact[] {
 }
 
 export async function extractMemories(conversationId: string, projectId: string | null, model: string, userText: string, answerText: string) {
-  const known = (await listMemories({ projectId })).slice(0, 80).map((m) => `- ${m.content}`).join("\n") || "(rien)";
+  const known = (await listMemories({ projectId })).slice(0, 80).map((m) => `- ${m.content}`).join("\n") || "(nothing)";
   const raw = await chatOnce({
     model,
     format: MEMORY_SCHEMA,
@@ -111,22 +111,22 @@ export async function extractMemories(conversationId: string, projectId: string 
       {
         role: "system",
         content: [
-          "Tu tiens la mémoire long terme d'un assistant personnel.",
-          "Extrais du dernier échange UNIQUEMENT les faits durables que l'utilisateur a dits sur lui-même :",
-          "identité, métier, stack, outils, matériel, projets en cours, préférences de réponse, décisions.",
-          "Exclus : détails d'une tâche ponctuelle, propositions de l'assistant, suppositions, et toute donnée sensible",
-          "(santé, finances, opinions politiques, religion, identifiants, mots de passe, adresses).",
-          "Chaque fait : une phrase autonome à la 3e personne (« L'utilisateur… »). Ignore ce qui est déjà connu.",
+          "You keep the long-term memory of a personal assistant.",
+          "From the last exchange, extract ONLY the lasting facts the user stated about themselves:",
+          "identity, job, stack, tools, hardware, ongoing projects, answer preferences, decisions.",
+          "Exclude: details of a one-off task, the assistant's suggestions, assumptions, and any sensitive data",
+          "(health, finances, political opinions, religion, logins, passwords, addresses).",
+          'Each fact: a self-contained sentence in the third person ("The user…"), always written in English, whatever the language of the conversation. Ignore what is already known.',
           projectId
-            ? 'scope "project" pour un fait propre au projet en cours, "global" pour un fait sur l\'utilisateur en général.'
-            : 'scope toujours "global".',
-          'Réponds en JSON {"facts":[{"fact":"…","scope":"global"}]}. Le plus souvent la liste est vide.',
+            ? 'scope "project" for a fact specific to the current project, "global" for a fact about the user in general.'
+            : 'scope always "global".',
+          'Answer in JSON {"facts":[{"fact":"…","scope":"global"}]}. Most of the time the list is empty.',
           "",
-          "Déjà connu :",
+          "Already known:",
           known,
         ].join("\n"),
       },
-      { role: "user", content: `Utilisateur : ${userText.slice(0, 3000)}\n\nAssistant : ${answerText.slice(0, 1200)}` },
+      { role: "user", content: `User: ${userText.slice(0, 3000)}\n\nAssistant: ${answerText.slice(0, 1200)}` },
     ],
   });
   for (const f of parseFacts(raw)) {

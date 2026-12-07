@@ -1,6 +1,6 @@
 /**
- * Recherche dans tout l'historique : plein texte (FTS5) + sémantique (embeddings), fusionnés par
- * Reciprocal Rank Fusion. Sert à la recherche de l'interface ET à l'outil search_history.
+ * Search across the whole history: full text (FTS5) + semantic (embeddings), merged by
+ * Reciprocal Rank Fusion. Used by the UI search AND by the search_history tool.
  */
 import { db } from "./db";
 import { embedOne, embedTexts } from "./embeddings";
@@ -17,7 +17,7 @@ export type HistoryHit = {
   score: number;
 };
 
-/** Fusion RRF : chaque liste apporte 1/(k + rang). Pure, testée. */
+/** RRF merge: each list contributes 1/(k + rank). Pure, tested. */
 export function rrfMerge<T>(lists: T[][], key: (t: T) => string | number, k = 60): Array<T & { score: number }> {
   const scores = new Map<string | number, { item: T; score: number }>();
   for (const list of lists) {
@@ -32,7 +32,7 @@ export function rrfMerge<T>(lists: T[][], key: (t: T) => string | number, k = 60
   return [...scores.values()].sort((a, b) => b.score - a.score).map(({ item, score }) => ({ ...item, score }));
 }
 
-/** Requête FTS5 sûre : chaque mot entre guillemets, préfixe sur le dernier. Pure, testée. */
+/** Safe FTS5 query: each word quoted, prefix match on the last one. Pure, tested. */
 export function ftsQuery(input: string): string | null {
   const words = input
     .toLowerCase()
@@ -44,7 +44,7 @@ export function ftsQuery(input: string): string | null {
   return words.map((w, i) => (i === words.length - 1 ? `"${w}"*` : `"${w}"`)).join(" ");
 }
 
-/** Extrait autour du premier terme trouvé. Pure, testée. */
+/** Excerpt around the first term found. Pure, tested. */
 export function snippet(content: string, query: string, radius = 110): string {
   const text = content.replace(/\s+/g, " ").trim();
   const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -76,7 +76,7 @@ export async function searchHistory(
     filters.push("m.conversation_id <> ?");
     params.push(opts.excludeConversationId);
   }
-  // #16 : chercher dans la conversation en cours (y compris sa partie compactée)
+  // #16: search within the current conversation (including its compacted part)
   if (opts.onlyConversationId) {
     filters.push("m.conversation_id = ?");
     params.push(opts.onlyConversationId);
@@ -119,7 +119,7 @@ export async function searchHistory(
     .map((h) => ({ ...h, content: snippet(h.content, term) }));
 }
 
-/** Embeddings des messages qui n'en ont pas (tâche de fond après chaque réponse). */
+/** Embeddings for messages that have none (background task after each reply). */
 export async function embedPendingMessages(conversationId?: string): Promise<number> {
   const rows = db()
     .prepare(

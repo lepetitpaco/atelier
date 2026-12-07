@@ -26,5 +26,5 @@ test("fitInside: shrinks the longest side, never enlarges", () => {
 
 test("tableToText: tab-separated cells, bounded", () => {
   assert.equal(tableToText([["a", "b"], ["1", "2\n3"]]), "a\tb\n1\t2 3");
-  assert.match(tableToText(Array.from({ length: 5 }, () => ["x"]), 2), /3 lignes de plus/);
+  assert.match(tableToText(Array.from({ length: 5 }, () => ["x"]), 2), /3 more rows/);
 });

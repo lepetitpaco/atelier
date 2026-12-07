@@ -1,28 +1,28 @@
 /**
- * Catalogue des modèles recommandés et modes d'utilisation. Données pures, partagées client/serveur.
+ * Catalog of recommended models and usage modes. Pure data, shared by client and server.
  *
- * Choix pour une RTX 4070 Super (12 Go de VRAM), décembre 2026, modèles gratuits (Apache 2.0 / Gemma) :
- * la vitesse vient d'un modèle qui tient ENTIER en VRAM (poids + cache de contexte). Au-delà, Ollama
- * répartit entre GPU et RAM : plus intelligent, mais nettement plus lent. Les tailles sont celles
- * d'ollama.com (quantification par défaut).
+ * Picks for an RTX 4070 Super (12 GB of VRAM), December 2026, free models (Apache 2.0 / Gemma):
+ * speed comes from a model that fits ENTIRELY in VRAM (weights + context cache). Beyond that, Ollama
+ * splits between GPU and RAM: smarter, but much slower. Sizes are those
+ * from ollama.com (default quantization).
  */
 
 export type Capability = "tools" | "thinking" | "vision" | "code" | "embed";
 
 export type CatalogModel = {
-  id: string; // tag Ollama exact
+  id: string; // exact Ollama tag
   label: string;
   vendor: string;
-  sizeGb: number; // taille du téléchargement ≈ poids en mémoire
+  sizeGb: number; // download size ≈ weight in memory
   params: string;
   context: string;
   caps: Capability[];
   blurb: string;
-  /** Le même texte en anglais (#23), affiché quand l'interface est en anglais. */
+  /** The same text in English (#23), shown when the interface is in English. */
   blurbEn: string;
-  /** Modes pour lesquels on le suggère (#27) : une recommandation, pas une vérité ; chacun choisit. */
+  /** Modes it's suggested for (#27): a recommendation, not a truth; everyone chooses. */
   suggested?: ModeId[];
-  /** Mis en avant dans le gestionnaire (installé par « tout le pack recommandé »). */
+  /** Highlighted in the manager (installed by "the whole recommended pack"). */
   recommended?: boolean;
 };
 
@@ -175,8 +175,8 @@ export const CATALOG: CatalogModel[] = [
     blurb: "Très bon en raisonnement, code et tâches longues. Pour réfléchir sur les cartes de 24 Go et plus, et les Mac de 48 Go et plus.",
     blurbEn: "Very good at reasoning, code and long tasks. For thinking on 24 GB cards and up, and 48 GB Macs and up.",
   },
-  // ── En option, ajoutés le 6 décembre 2026 (#27) : pas dans les réglages par machine. Tailles et capacités
-  //    vérifiées sur ollama.com ; scores annoncés par les éditeurs, pas encore mesurés sur nos machines.
+  // ── Optional, added on 6 December 2026 (#27): not in the per-machine setups. Sizes and capabilities
+  //    checked on ollama.com; scores announced by the vendors, not yet measured on our machines.
   {
     id: "mimo-v2.6:9b",
     label: "MiMo v2.6 9B",
@@ -227,7 +227,6 @@ export const CATALOG: CatalogModel[] = [
   },
 ];
 
-export const catalogById = (id: string) => CATALOG.find((m) => m.id === id);
 
 export type ModeId = "auto" | "rapide" | "polyvalent" | "reflechi" | "code" | "code_plus" | "web" | "deep";
 
@@ -235,23 +234,23 @@ export type Mode = {
   id: ModeId;
   label: string;
   hint: string;
-  /** Nom et description en anglais (#23) : affichage seulement, l'id et les consignes restent. */
+  /** Name and description in English (#23): display only, the id and the instructions stay. */
   labelEn: string;
   hintEn: string;
   icon: "wand" | "zap" | "sparkles" | "brain" | "code" | "cpu" | "globe" | "telescope";
   model: string;
   think: boolean;
-  /** Outils web autorisés ; "force" = le modèle doit chercher avant de répondre. */
+  /** Web tools allowed; "force" = the model must search before answering. */
   web: boolean | "force";
   temperature: number;
   maxToolSteps: number;
-  /** Ajouté au prompt système pour ce mode. */
+  /** Added to the system prompt for this mode. */
   addendum?: string;
 };
 
 /**
- * Mode Auto (#8) : pas un vrai mode, il choisit pour chaque message l'un des modes ci-dessous
- * (lib/router.ts). Affiché en tête de liste ; jamais dans les réglages des modèles.
+ * Auto mode (#8): not a real mode, it picks one of the modes below for each message
+ * (lib/router.ts). Shown at the top of the list; never in the model settings.
  */
 export const AUTO_MODE: Mode = {
   id: "auto",
@@ -280,7 +279,7 @@ export const DEFAULT_MODES: Mode[] = [
     web: true,
     temperature: 0.6,
     maxToolSteps: 3,
-    addendum: "Réponds brièvement et directement.",
+    addendum: "Answer briefly and directly.",
   },
   {
     id: "polyvalent",
@@ -307,7 +306,7 @@ export const DEFAULT_MODES: Mode[] = [
     web: true,
     temperature: 0.6,
     maxToolSteps: 8,
-    addendum: "Raisonne soigneusement, vérifie tes conclusions, signale tes incertitudes.",
+    addendum: "Reason carefully, check your conclusions, point out your uncertainties.",
   },
   {
     id: "code",
@@ -322,7 +321,7 @@ export const DEFAULT_MODES: Mode[] = [
     temperature: 0.2,
     maxToolSteps: 6,
     addendum:
-      "Tu es un développeur senior. Code complet et exécutable, blocs markdown avec le langage, pas de pseudo-code. Explique brièvement les choix importants. Pour une API ou une lib récente, vérifie sa doc avec web_search/fetch_url.",
+      "You are a senior developer. Complete, runnable code in markdown blocks tagged with the language, no pseudo-code. Briefly explain the important choices. For a recent API or library, check its docs with web_search/fetch_url.",
   },
   {
     id: "code_plus",
@@ -337,7 +336,7 @@ export const DEFAULT_MODES: Mode[] = [
     temperature: 0.2,
     maxToolSteps: 8,
     addendum:
-      "Tu es un développeur senior. Code complet et exécutable, blocs markdown avec le langage. Architecture propre, cas limites gérés, explique les compromis.",
+      "You are a senior developer. Complete, runnable code in markdown blocks tagged with the language. Clean architecture, edge cases handled, explain the trade-offs.",
   },
   {
     id: "web",
@@ -352,7 +351,7 @@ export const DEFAULT_MODES: Mode[] = [
     temperature: 0.4,
     maxToolSteps: 6,
     addendum:
-      "Commence TOUJOURS par web_search (plusieurs requêtes si utile), lis les meilleures sources avec fetch_url, puis réponds en citant tes sources [titre](url).",
+      "ALWAYS start with web_search (several queries if useful), read the best sources with fetch_url, then answer citing your sources as [title](url).",
   },
   {
     id: "deep",
@@ -367,25 +366,25 @@ export const DEFAULT_MODES: Mode[] = [
     temperature: 0.4,
     maxToolSteps: 18,
     addendum: [
-      "Mode RECHERCHE APPROFONDIE. Méthode obligatoire :",
-      "1. Décompose la question en 3 à 6 sous-questions.",
-      "2. Pour chacune, fais au moins une web_search avec des formulations variées (français ET anglais).",
-      "3. Lis au moins 4 sources primaires ou de qualité avec fetch_url ; croise-les, écarte les sources faibles.",
-      "4. Si des sources se contredisent, cherche une source de plus pour trancher.",
-      "5. Rédige un rapport structuré : synthèse en tête, sections par sous-question, points d'incertitude, puis « Sources » avec les liens.",
-      "Ne conclus pas avant d'avoir assez de matière.",
+      "DEEP RESEARCH mode. Required method:",
+      "1. Break the question down into 3 to 6 sub-questions.",
+      "2. For each one, run at least one web_search with varied wordings (in English AND in the user's language).",
+      "3. Read at least 4 primary or high-quality sources with fetch_url; cross-check them, discard weak sources.",
+      "4. If sources contradict each other, look for one more source to settle it.",
+      "5. Write a structured report: summary first, one section per sub-question, points of uncertainty, then a \"Sources\" section with the links.",
+      "Do not conclude before you have enough material.",
     ].join("\n"),
   },
 ];
 
-/** Estimation de la mémoire du cache de contexte (Go) pour un modèle, cache KV en q8_0. Grossière mais prudente. */
+/** Estimated context cache memory (GB) for a model, KV cache in q8_0. Rough but cautious. */
 export function kvCacheGb(model: CatalogModel | undefined, contextTokens: number): number {
   if (!model || model.caps.includes("embed")) return 0;
-  const perThousand = model.sizeGb > 15 ? 0.05 : model.sizeGb > 5 ? 0.045 : 0.03; // Go par 1k jetons
+  const perThousand = model.sizeGb > 15 ? 0.05 : model.sizeGb > 5 ? 0.045 : 0.03; // GB per 1k tokens
   return Math.round(((contextTokens / 1000) * perThousand + 0.4) * 10) / 10;
 }
 
-/** Tient-il entièrement en VRAM (poids + cache + marge) ? Pur, testé. */
+/** Does it fit entirely in VRAM (weights + cache + margin)? Pure, tested. */
 export function fitsInVram(sizeGb: number, vramGb: number, cacheGb: number, reserveGb = 1.2): "gpu" | "hybrid" {
   return sizeGb + cacheGb + reserveGb <= vramGb ? "gpu" : "hybrid";
 }

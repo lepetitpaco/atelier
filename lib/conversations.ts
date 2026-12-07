@@ -1,4 +1,4 @@
-/** Conversations et messages (SQLite). */
+/** Conversations and messages (SQLite). */
 import { imageNote } from "./filetypes";
 import { NOTED_STUB } from "./workmem";
 import { db, newId, now, parseJson } from "./db";
@@ -32,7 +32,7 @@ export type MessageRow = {
 };
 
 type RawMessage = Omit<MessageRow, "tool_calls" | "stats"> & { tool_calls: string | null; stats: string | null };
-// Sans `memo` (mémoire de travail, lue à part par lib/workmem.ts)
+// Without `memo` (working memory, read separately by lib/workmem.ts)
 const CONV_COLS = `id, project_id, title, mode, model, pinned, summary, summary_upto, created_at, updated_at`;
 const MSG_COLS = `id, conversation_id, role, content, thinking, tool_calls, tool_name, model, status, stats, created_at`;
 const decode = (r: RawMessage): MessageRow => ({ ...r, tool_calls: parseJson<ToolCall[]>(r.tool_calls), stats: parseJson(r.stats) });
@@ -124,7 +124,7 @@ export function setMessageStats(id: number, stats: Record<string, unknown>) {
   db().prepare(`UPDATE messages SET stats = ? WHERE id = ?`).run(JSON.stringify(stats), id);
 }
 
-/** Supprime les messages à partir d'un id (régénérer / modifier). Le résumé est invalidé s'il les couvrait. */
+/** Deletes messages from an id onward (regenerate / edit). The summary is invalidated if it covered them. */
 export function deleteMessagesFrom(conversationId: string, fromId: number) {
   db().transaction(() => {
     db().prepare(`DELETE FROM messages WHERE conversation_id = ? AND id >= ?`).run(conversationId, fromId);
@@ -139,8 +139,8 @@ export function setSummary(conversationId: string, summary: string | null, upto:
 }
 
 /**
- * Messages pour Ollama. `images` (#28) : images jointes par message ; avec `vision`, les plus récentes
- * partent avec leur message, les autres (et toutes si le modèle ne voit pas) sont annoncées en texte.
+ * Messages for Ollama. `images` (#28): attached images per message; with `vision`, the most recent
+ * go with their message, the others (and all of them if the model can't see) are mentioned in text.
  */
 export function toOllamaMessages(rows: MessageRow[], images: Record<number, { name: string; data?: string }[]> = {}, vision = false): OllamaMessage[] {
   return rows.map((r) => {
@@ -150,7 +150,7 @@ export function toOllamaMessages(rows: MessageRow[], images: Record<number, { na
       const notes = imgs.map((i) => imageNote(i.name, vision && !!i.data)).join("\n");
       return { role: "user", content: `${r.content}\n\n${notes}`.trim(), ...(sent.length ? { images: sent } : {}) };
     }
-    // Lecture remplacée par sa note de lecture (lib/workmem.ts) : version courte
+    // Read replaced by its reading note (lib/workmem.ts): short form
     if (r.role === "tool") return { role: "tool", content: r.status === "noted" ? NOTED_STUB : r.content, tool_name: r.tool_name ?? undefined };
     if (r.role === "assistant") return { role: "assistant", content: r.content, ...(r.tool_calls?.length ? { tool_calls: r.tool_calls } : {}) };
     return { role: "user", content: r.content };
