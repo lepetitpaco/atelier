@@ -1,70 +1,70 @@
 /**
- * Profils matériels et presets (#18) : quels modèles pour quelle machine.
+ * Hardware profiles and presets (#18): which models for which machine.
  *
- * Liste fixe, choisie à la main d'après la bibliothèque Ollama (tailles vérifiées sur le registre,
- * capacités lues sur ollama.com/library, décembre 2026) : la taille d'un modèle ne dit rien de sa
- * qualité, on ne choisit donc pas au hasard. Chaque preset (palier de VRAM, de mémoire unifiée ou de
- * RAM) donne, par rôle, des candidats par ordre de préférence ; le premier qui tient est pris.
+ * Fixed list, hand-picked from the Ollama library (sizes checked on the registry,
+ * capabilities read on ollama.com/library, December 2026): a model's size says nothing about its
+ * quality, so we don't pick at random. Each preset (tier of VRAM, unified memory or
+ * RAM) gives, per role, candidates in order of preference; the first one that fits is taken.
  *
- * Rôles :
- * - quotidien : doit tenir ENTIER sur le GPU (avec son contexte et les embeddings), sinon tout est
- *   lent ; sert Rapide, Polyvalent, Code, Web, l'éclaireur et l'aiguillage d'Auto ;
- * - réflexion, code, recherche approfondie : gros modèles ; sur NVIDIA, seuls les MoE (une petite
- *   partie travaille à chaque jeton) peuvent déborder en RAM ;
- * - Mac : mémoire unifiée, ~70 % utilisable par le GPU, rien ne déborde ;
- * - sans GPU : tout sur le CPU ; les MoE y restent les plus rapides.
- * Il y a toujours au moins un modèle (repli : qwen3.5:0.8b). Fonctions pures et testées.
+ * Roles:
+ * - everyday: must fit ENTIRELY on the GPU (with its context and the embeddings), otherwise everything is
+ *   slow; serves Quick, All-round, Code, Web, the scout and Auto's routing;
+ * - reasoning, code, deep research: big models; on NVIDIA, only MoE models (a small
+ *   part works on each token) can spill into RAM;
+ * - Mac: unified memory, ~70 % usable by the GPU, nothing spills;
+ * - no GPU: everything on the CPU; MoE models stay the fastest there.
+ * There is always at least one model (fallback: qwen3.5:0.8b). Pure, tested functions.
  */
 import type { ModeId } from "./catalog";
 
 export type Hardware = {
   gpu: "nvidia" | "apple" | "none";
   gpuName?: string;
-  /** VRAM (NVIDIA) ou mémoire unifiée (Apple), en Go ; 0 sans GPU. */
+  /** VRAM (NVIDIA) or unified memory (Apple), in GB; 0 without a GPU. */
   vramGb: number;
-  /** RAM utilisable par Ollama (vue du container : limite WSL / Docker), en Go. */
+  /** RAM usable by Ollama (as seen from the container: WSL / Docker limit), in GB. */
   ramGb: number;
 };
 
 type Need = {
-  /** Mémoire occupée avec 32k de contexte (cache KV q8_0), en Go ; mesurée avec `ollama ps` quand c'est noté. */
+  /** Memory used with a 32k context (KV cache q8_0), in GB; measured with `ollama ps` when noted. */
   gb32k: number;
-  /** Idem avec 16k (petites cartes). */
+  /** Same with 16k (small cards). */
   gb16k?: number;
-  /** Mixture-of-Experts : peut tourner en partie en RAM (NVIDIA) et reste rapide sur CPU. */
+  /** Mixture-of-Experts: can run partly in RAM (NVIDIA) and stays fast on CPU. */
   moe?: boolean;
 };
 
-/** Besoins mémoire. Fichiers vérifiés sur le registre Ollama ; + cache de contexte estimé. */
+/** Memory needs. Files checked on the Ollama registry; + estimated context cache. */
 export const NEEDS: Record<string, Need> = {
   "qwen3.5:0.8b": { gb32k: 1.7, gb16k: 1.5 },
   "qwen3.5:2b": { gb32k: 3.1, gb16k: 2.9 },
-  "qwen3.5:4b": { gb32k: 3.8, gb16k: 3.4 }, // mesuré
-  "qwen3.5:9b": { gb32k: 6.2, gb16k: 5.6 }, // mesuré
-  "gemma4:12b-it-qat": { gb32k: 7.6, gb16k: 7.3 }, // mesuré
+  "qwen3.5:4b": { gb32k: 3.8, gb16k: 3.4 }, // measured
+  "qwen3.5:9b": { gb32k: 6.2, gb16k: 5.6 }, // measured
+  "gemma4:12b-it-qat": { gb32k: 7.6, gb16k: 7.3 }, // measured
   "gpt-oss:20b": { gb32k: 14.6, moe: true },
   "gemma4:26b-a4b-it-qat": { gb32k: 17.5, moe: true },
   "devstral-small-2:24b": { gb32k: 17.2 },
   "qwen3.8:27b": { gb32k: 19.5 },
   "qwen3.6:35b-a3b-coding": { gb32k: 24, moe: true },
   "qwen4:35b-a3b": { gb32k: 38, moe: true },
-  // Estimés (#27), à mesurer avec `ollama ps` une fois installés : poids + cache de contexte.
-  "mimo-v2.6:9b": { gb32k: 6.2, gb16k: 5.6 }, // même base que qwen3.5:9b
+  // Estimates (#27), to measure with `ollama ps` once installed: weights + context cache.
+  "mimo-v2.6:9b": { gb32k: 6.2, gb16k: 5.6 }, // same base as qwen3.5:9b
   "glm-4.7-flash": { gb32k: 21.5, moe: true },
   "inkling-2-mini:26b-a5b": { gb32k: 21, moe: true },
   "nemotron-3.5-lightning:30b": { gb32k: 20.5, moe: true },
 };
 
 export const EMBED_GB = 0.7;
-/** VRAM gardée pour le système et l'affichage (Windows, navigateur…). */
+/** VRAM kept for the system and the display (Windows, browser…). */
 export const VRAM_RESERVE_GB = 1.4;
-/** RAM gardée pour le système, l'interface et le cache disque. */
+/** RAM kept for the system, the interface and the disk cache. */
 export const RAM_RESERVE_GB = 6;
-/** Part de la mémoire unifiée d'un Mac que le GPU peut utiliser. */
+/** Share of a Mac's unified memory that the GPU can use. */
 export const APPLE_GPU_SHARE = 0.7;
-/** RAM gardée pour le système : 35 % sur les petites machines, au plus RAM_RESERVE_GB. */
+/** RAM kept for the system: 35 % on small machines, at most RAM_RESERVE_GB. */
 const ramReserve = (ramGb: number) => Math.min(RAM_RESERVE_GB, ramGb * 0.35);
-/** VRAM minimale pour faire tourner un MoE à cheval GPU + RAM. */
+/** Minimum VRAM to run a MoE split across GPU + RAM. */
 const MOE_MIN_VRAM_GB = 5;
 
 export type Role = "daily" | "reasoner" | "coder" | "deep";
@@ -72,16 +72,16 @@ export type Role = "daily" | "reasoner" | "coder" | "deep";
 export type Preset = {
   id: string;
   label: string;
-  /** Nom affiché en anglais (#23). */
+  /** Name shown in English (#23). */
   labelEn: string;
   gpu: Hardware["gpu"];
-  /** Bornes [min, max[ en Go : VRAM (NVIDIA), mémoire unifiée (Apple) ou RAM (sans GPU). */
+  /** Bounds [min, max[ in GB: VRAM (NVIDIA), unified memory (Apple) or RAM (no GPU). */
   range: [number, number];
-  /** Exemples de machines, pour l'affichage et la doc. */
+  /** Example machines, for display and docs. */
   examples: string[];
-  /** Mémoire type du palier (Go) : utilisée quand l'utilisateur impose ce preset. */
+  /** Typical memory of the tier (GB): used when the user forces this preset. */
   nominal: number;
-  /** Candidats par rôle, du meilleur au plus modeste. */
+  /** Candidates per role, from best to most modest. */
   pick: Record<Role, string[]>;
 };
 
@@ -91,7 +91,7 @@ const BIG_CODE = ["qwen3.6:35b-a3b-coding", "devstral-small-2:24b", "gpt-oss:20b
 const DEEP = ["qwen4:35b-a3b", "qwen3.6:35b-a3b-coding", "gemma4:26b-a4b-it-qat", "gpt-oss:20b"];
 
 export const PRESETS: Preset[] = [
-  // ── NVIDIA (Windows et Linux) : palier = VRAM ──────────────────────────────
+  // ── NVIDIA (Windows and Linux): tier = VRAM ────────────────────────────────
   { id: "nvidia-6", nominal: 6, label: "NVIDIA 6 Go", labelEn: "NVIDIA 6 GB", gpu: "nvidia", range: [0, 7], examples: ["RTX 2060", "RTX 3050", "RTX 4050 portable", "RTX 3060 portable 6 Go"],
     pick: { daily: ["qwen3.5:4b", ...DAILY_SMALL.slice(2)], reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding", "gpt-oss:20b"], deep: ["qwen4:35b-a3b"] } },
   { id: "nvidia-8", nominal: 8, label: "NVIDIA 8 Go", labelEn: "NVIDIA 8 GB", gpu: "nvidia", range: [7, 9.5], examples: ["RTX 3060 Ti", "RTX 3070", "RTX 4060", "RTX 4060 Ti 8 Go", "RTX 5060", "RTX 5050", "RTX 4070 portable"],
@@ -105,7 +105,7 @@ export const PRESETS: Preset[] = [
   { id: "nvidia-32", nominal: 32, label: "NVIDIA 32 Go et plus", labelEn: "NVIDIA 32 GB and more", gpu: "nvidia", range: [28, 999], examples: ["RTX 5090"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", ...DAILY_SMALL], reasoner: BIG_REASON, coder: BIG_CODE, deep: DEEP } },
 
-  // ── Mac Apple Silicon (M1 à M5, Pro / Max ou non) : palier = mémoire unifiée ──
+  // ── Apple Silicon Mac (M1 to M5, Pro / Max or not): tier = unified memory ──
   { id: "apple-8", nominal: 8, label: "Mac 8 Go", labelEn: "Mac 8 GB", gpu: "apple", range: [0, 12], examples: ["MacBook Air M1/M2/M3 8 Go"],
     pick: { daily: ["qwen3.5:4b", "qwen3.5:2b", "qwen3.5:0.8b"], reasoner: [], coder: [], deep: [] } },
   { id: "apple-16", nominal: 16, label: "Mac 16-18 Go", labelEn: "Mac 16-18 GB", gpu: "apple", range: [12, 20], examples: ["MacBook Air / Pro M3, M4, M5 16 Go", "MacBook Pro M3 Pro 18 Go"],
@@ -119,7 +119,7 @@ export const PRESETS: Preset[] = [
   { id: "apple-64", nominal: 64, label: "Mac 64 Go et plus", labelEn: "Mac 64 GB and more", gpu: "apple", range: [56, 9999], examples: ["MacBook Pro M3/M4/M5 Max 64-128 Go", "Mac Studio"],
     pick: { daily: ["gemma4:26b-a4b-it-qat", ...DAILY_SMALL], reasoner: ["qwen3.8:27b", "gemma4:26b-a4b-it-qat"], coder: ["qwen3.6:35b-a3b-coding"], deep: DEEP } },
 
-  // ── Sans GPU (CPU seul) : palier = RAM ─────────────────────────────────────
+  // ── No GPU (CPU only): tier = RAM ──────────────────────────────────────────
   { id: "cpu-small", nominal: 8, label: "Sans GPU, moins de 16 Go de RAM", labelEn: "No GPU, less than 16 GB of RAM", gpu: "none", range: [0, 16], examples: ["PC portable sans carte graphique"],
     pick: { daily: ["qwen3.5:2b", "qwen3.5:0.8b"], reasoner: [], coder: [], deep: [] } },
   { id: "cpu-32", nominal: 32, label: "Sans GPU, 16 à 48 Go de RAM", labelEn: "No GPU, 16 to 48 GB of RAM", gpu: "none", range: [16, 48], examples: ["PC de bureau sans carte graphique"],
@@ -128,47 +128,47 @@ export const PRESETS: Preset[] = [
     pick: { daily: ["qwen3.5:4b", "qwen3.5:2b"], reasoner: ["gemma4:26b-a4b-it-qat", "gpt-oss:20b"], coder: ["qwen3.6:35b-a3b-coding"], deep: ["qwen4:35b-a3b"] } },
 ];
 
-/** Grandeur qui situe la machine dans les paliers de son type. */
+/** Quantity that places the machine within the tiers of its type. */
 const measure = (hw: Hardware) => (hw.gpu === "none" ? hw.ramGb : hw.vramGb);
 
-/** Preset de la machine (le palier de son type de GPU). Pure, testée. */
+/** The machine's preset (the tier for its GPU type). Pure, tested. */
 export function presetFor(hw: Hardware): Preset {
   const list = PRESETS.filter((p) => p.gpu === hw.gpu);
   const v = measure(hw);
   return list.find((p) => v >= p.range[0] && v < p.range[1]) ?? list[list.length - 1];
 }
 
-/** Le modèle du quotidien tient-il ENTIER (GPU, mémoire unifiée, ou RAM sans GPU) ? */
+/** Does the everyday model fit ENTIRELY (GPU, unified memory, or RAM without a GPU)? */
 function fitsWhole(hw: Hardware, gb: number): boolean {
   const budget =
     hw.gpu === "nvidia" ? hw.vramGb - VRAM_RESERVE_GB : hw.gpu === "apple" ? hw.vramGb * APPLE_GPU_SHARE : hw.ramGb - ramReserve(hw.ramGb);
   return gb + EMBED_GB <= budget;
 }
 
-/** Un gros modèle peut-il tourner ? NVIDIA : MoE en VRAM + RAM ; Mac : dans la mémoire unifiée ; CPU : dans la RAM. */
+/** Can a big model run? NVIDIA: MoE in VRAM + RAM; Mac: in unified memory; CPU: in RAM. */
 function fitsBig(hw: Hardware, id: string): boolean {
   const need = NEEDS[id];
   if (!need) return false;
   if (hw.gpu === "nvidia") {
     const vram = hw.vramGb - VRAM_RESERVE_GB;
-    if (need.gb32k + EMBED_GB <= vram) return true; // tient entier
+    if (need.gb32k + EMBED_GB <= vram) return true; // fits entirely
     return !!need.moe && vram >= MOE_MIN_VRAM_GB && need.gb32k + EMBED_GB <= vram + Math.max(0, hw.ramGb - ramReserve(hw.ramGb));
   }
   return fitsWhole(hw, need.gb32k);
 }
 
 /**
- * Comment un modèle tourne sur cette machine, pour l'étiquette de la bibliothèque. Pure, testée.
- * - whole : tient entier (carte graphique, mémoire du Mac, ou RAM sans GPU) ;
- * - spill : MoE qui déborde en RAM sur NVIDIA, correct ;
- * - slow : modèle dense qui déborde en RAM, très lent ;
- * - too-big : ne tient pas.
- * Hors de NEEDS, `fallbackGb` (taille du fichier) donne une estimation.
+ * How a model runs on this machine, for the library label. Pure, tested.
+ * - whole: fits entirely (graphics card, Mac memory, or RAM without a GPU);
+ * - spill: MoE spilling into RAM on NVIDIA, fine;
+ * - slow: dense model spilling into RAM, very slow;
+ * - too-big: doesn't fit.
+ * Outside NEEDS, `fallbackGb` (file size) gives an estimate.
  */
 export type Fit = "whole" | "spill" | "slow" | "too-big";
 export function fitFor(hw: Hardware, id: string, fallbackGb?: number, fallbackMoe = false): Fit | undefined {
   const known = NEEDS[id];
-  // Sans mesure : poids du fichier + ~20 % (cache de contexte, tampons)
+  // Not measured: file weight + ~20 % (context cache, buffers)
   const need = known ?? (fallbackGb ? { gb32k: fallbackGb * 1.2, moe: fallbackMoe } : undefined);
   if (!need) return undefined;
   if (fitsWhole(hw, need.gb32k)) return "whole";
@@ -180,9 +180,9 @@ export function fitFor(hw: Hardware, id: string, fallbackGb?: number, fallbackMo
 }
 
 /**
- * Pour quelle machine un modèle est fait (#27), calculé à partir des presets : la plus petite carte NVIDIA et
- * le plus petit Mac où il tient ENTIER, et pour un MoE la plus petite carte NVIDIA où il tourne en débordant
- * en RAM (avec 32 Go de RAM). Mémoire en Go, nominale du preset ; absent = aucun preset de la famille.
+ * Which machine a model is made for (#27), computed from the presets: the smallest NVIDIA card and
+ * the smallest Mac where it fits ENTIRELY, and for a MoE the smallest NVIDIA card where it runs spilling
+ * into RAM (with 32 GB of RAM). Memory in GB, the preset's nominal; missing = no preset in the family.
  */
 export type Suits = { nvidia?: number; apple?: number; nvidiaSpill?: number };
 export function suitsFor(id: string, fallbackGb?: number, fallbackMoe = false): Suits {
@@ -201,33 +201,33 @@ export function suitsFor(id: string, fallbackGb?: number, fallbackMoe = false): 
 
 export type Profile = {
   preset: string;
-  /** Palier affiché (ex. « NVIDIA 12 Go »), et en anglais. */
+  /** Tier shown (e.g. "NVIDIA 12 Go"), and in English. */
   tier: string;
   tierEn: string;
-  /** Exemples de machines du palier. */
+  /** Example machines of the tier. */
   cards: string[];
   hardware: Hardware;
-  /** Preset imposé par l'utilisateur au lieu du palier détecté. */
+  /** Preset forced by the user instead of the detected tier. */
   forced: boolean;
   contextTokens: 16384 | 32768;
   daily: string;
   reasoner?: string;
   coder?: string;
   deep?: string;
-  /** Modèle choisi pour chaque mode. */
+  /** Model chosen for each mode. */
   modes: Record<Exclude<ModeId, "auto">, string>;
-  /** Pack à télécharger : un modèle par rôle + embeddings. */
+  /** Pack to download: one model per role + embeddings. */
   pack: string[];
-  /** Remarques à afficher, en clés traduites par l'interface (lib/i18n.ts, « note.* »). */
+  /** Notes to show, as keys translated by the interface (lib/i18n.ts, "note.*"). */
   notes: ProfileNote[];
 };
 
 export type ProfileNote = { key: "ctx16k" | "tiny" | "cpu" | "forcedOther" | "noDeep"; vars?: Record<string, string | number> };
 
-/** Choisit les modèles d'une machine (preset du palier, ou preset imposé). Pure, testée. */
+/** Picks a machine's models (the tier's preset, or a forced preset). Pure, tested. */
 export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
   const forcedP = forcedPreset ? PRESETS.find((p) => p.id === forcedPreset) : undefined;
-  // Preset imposé : on calcule pour une machine type de ce palier (la vraie reste affichée)
+  // Forced preset: compute for a typical machine of that tier (the real one stays displayed)
   const hw: Hardware = forcedP
     ? forcedP.gpu === "none"
       ? { gpu: "none", vramGb: 0, ramGb: forcedP.nominal }
@@ -237,8 +237,8 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
   const notes: ProfileNote[] = [];
   let contextTokens: 16384 | 32768 = 32768;
 
-  // Quotidien : chaque candidat dans l'ordre, à 32k puis à 16k (un 9B à 16k vaut mieux qu'un 4B à 32k) ;
-  // repli garanti sur le plus petit
+  // Everyday: each candidate in order, at 32k then at 16k (a 9B at 16k beats a 4B at 32k);
+  // guaranteed fallback to the smallest
   let daily: string | undefined;
   for (const id of preset.pick.daily) {
     const need = NEEDS[id];
@@ -296,15 +296,15 @@ export function chooseProfile(real: Hardware, forcedPreset?: string): Profile {
   };
 }
 
-/** Exemples de machines du palier (affichage). Pure. */
+/** Example machines of the tier (display). Pure. */
 export function cardsFor(hw: Hardware): { tier: string; cards: string[] } {
   const p = presetFor(hw);
   return { tier: p.label, cards: p.examples };
 }
 
 /**
- * Les rôles regroupés par modèle, dans l'ordre (quotidien d'abord) : un modèle qui sert trois rôles
- * n'apparaît qu'une fois à l'écran (« Gemma 4 12B : réfléchir, gros code, recherches »). Pure, testée.
+ * Roles grouped by model, in order (everyday first): a model serving three roles
+ * shows only once on screen ("Gemma 4 12B: reasoning, big code, research"). Pure, tested.
  */
 export function rolesByModel(p: Pick<Profile, "daily" | "modes">): { id: string; roles: Role[] }[] {
   const order: [Role, string][] = [

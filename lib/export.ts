@@ -1,4 +1,4 @@
-/** Export d'une conversation en Markdown (pur, testé). */
+/** Export a conversation as Markdown (pure, tested). */
 import type { Conversation, MessageRow } from "./conversations";
 
 export function conversationToMarkdown(conv: Pick<Conversation, "title" | "created_at" | "model" | "summary">, rows: MessageRow[]): string {
@@ -15,7 +15,7 @@ export function conversationToMarkdown(conv: Pick<Conversation, "title" | "creat
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
-/** Nom de fichier sûr à partir d'un titre. */
+/** Safe file name from a title. */
 export function exportFileName(title: string): string {
   const base = title
     .normalize("NFD")

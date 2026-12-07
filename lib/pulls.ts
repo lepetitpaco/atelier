@@ -1,7 +1,7 @@
 /**
- * Téléchargements de modèles gérés côté serveur, indépendants de l'onglet.
- * La liste des téléchargements en cours est gardée en base (settings.pendingPulls) : après un
- * redémarrage du container, ils sont relancés et Ollama repart de ses fichiers partiels.
+ * Model downloads handled server side, independent of the tab.
+ * The list of downloads in progress is kept in the database (settings.pendingPulls): after a
+ * container restart, they are restarted and Ollama resumes from its partial files.
  */
 import { getSetting, setSetting } from "./db";
 import { pullModel } from "./ollama";
@@ -44,7 +44,7 @@ export function subscribe(name: string, fn: Listener): () => void {
   return () => set.delete(fn);
 }
 
-/** Lance le téléchargement, ou renvoie celui déjà en cours pour ce modèle. */
+/** Starts the download, or returns the one already running for this model. */
 export function startPull(name: string): PullJob {
   const current = getPull(name);
   if (current?.state === "running") return current;
@@ -55,7 +55,7 @@ export function startPull(name: string): PullJob {
   return job;
 }
 
-/** Erreur renvoyée par Ollama (modèle introuvable…) : inutile de réessayer au démarrage. */
+/** Error returned by Ollama (model not found…): no point retrying at startup. */
 class OllamaError extends Error {}
 
 async function run(name: string) {
@@ -68,23 +68,23 @@ async function run(name: string) {
       const prev = getPull(name);
       const percent = p.total ? Math.floor(((p.completed ?? 0) / p.total) * 100) : prev?.percent;
       const now = Date.now();
-      // Pas plus de ~5 notifications par seconde
+      // No more than ~5 notifications per second
       const notify = now - lastNotify > 200 || !p.total || percent === 100;
       if (notify) lastNotify = now;
       update({ name, state: "running", status: p.status, total: p.total, completed: p.completed, percent }, notify);
     }
-    if (!success) throw new Error("Téléchargement interrompu par Ollama");
+    if (!success) throw new Error("Download interrupted by Ollama");
     removePending(name);
     update({ name, state: "done", status: "installé", percent: 100 });
   } catch (err) {
-    // Connexion coupée (arrêt du container : Ollama s'arrête avant le serveur) : on garde le
-    // téléchargement dans la liste, il reprendra au prochain démarrage.
+    // Connection cut (container stopping: Ollama stops before the server): keep the
+    // download in the list, it will resume at the next startup.
     if (err instanceof OllamaError) removePending(name);
     update({ name, state: "error", status: "erreur", error: (err as Error).message, percent: getPull(name)?.percent });
   }
 }
 
-/** Au démarrage : relance les téléchargements interrompus (arrêt ou redémarrage du container). */
+/** At startup: restarts interrupted downloads (container stop or restart). */
 export function resumePending() {
   const names = pending();
   for (const name of names) startPull(name);

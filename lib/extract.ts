@@ -1,10 +1,10 @@
 /**
- * Lecture des pièces jointes dans le navigateur (#28), avant l'envoi :
- * - image → réduite (IMAGE_MAX_SIDE), PNG si elle reste légère (texte net), sinon JPEG ;
- * - PDF → texte (PDF.js) ; scanné → les premières pages en images ;
- * - docx / xlsx → texte ou tableau (JSZip + DOMParser) ;
- * - texte → tel quel. Le reste est refusé avec une phrase claire.
- * Rien ne part ailleurs que vers Atelier.
+ * Reading attachments in the browser (#28), before sending:
+ * - image → shrunk (IMAGE_MAX_SIDE), PNG if it stays light (sharp text), otherwise JPEG;
+ * - PDF → text (PDF.js); scanned → the first pages as images;
+ * - docx / xlsx → text or table (JSZip + DOMParser);
+ * - text → as is. Anything else is refused with a clear sentence.
+ * Nothing goes anywhere but to Atelier.
  */
 "use client";
 
@@ -19,7 +19,7 @@ export type Extracted = { texts: TextPart[]; images: ImagePart[]; note?: string 
 
 const MAX_TEXT = 2_000_000;
 
-/** Erreur déjà rédigée pour l'utilisateur (à afficher telle quelle). */
+/** Error already worded for the user (to show as is). */
 class FileError extends Error {}
 const PNG_KEEP = 1_200_000;
 
@@ -34,7 +34,7 @@ async function blobToBase64(b: Blob): Promise<string> {
   return btoa(s);
 }
 
-/** Dessin → image prête à l'envoi : PNG si léger (captures nettes), sinon JPEG. */
+/** Canvas → image ready to send: PNG if light (sharp screenshots), otherwise JPEG. */
 async function encode(canvas: HTMLCanvasElement, name: string): Promise<ImagePart> {
   let blob = await canvasTo(canvas, "image/png");
   let mime = "image/png";
@@ -53,7 +53,7 @@ async function readImage(file: File, name: string): Promise<ImagePart> {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff"; // transparence → fond blanc (le JPEG n'en a pas)
+  ctx.fillStyle = "#fff"; // transparency → white background (JPEG has none)
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
@@ -61,8 +61,8 @@ async function readImage(file: File, name: string): Promise<ImagePart> {
 }
 
 /**
- * PDF.js 6 se sert de `Map.prototype.getOrInsertComputed` (JavaScript très récent, absent de beaucoup de
- * navigateurs) : sans lui, le rendu des pages échoue. Équivalent simple, posé seulement s'il manque.
+ * PDF.js 6 uses `Map.prototype.getOrInsertComputed` (very recent JavaScript, missing from many
+ * browsers): without it, page rendering fails. Simple equivalent, set only if missing.
  */
 function polyfillUpsert() {
   for (const C of [Map, WeakMap] as unknown as { prototype: Record<string, unknown> }[]) {
@@ -83,7 +83,7 @@ function polyfillUpsert() {
 async function pdfjs() {
   polyfillUpsert();
   const lib = await import("pdfjs-dist");
-  lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs"; // copié dans public/ au build (prebuild)
+  lib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs"; // copied into public/ at build time (prebuild)
   return lib;
 }
 
@@ -105,7 +105,7 @@ async function readPdf(file: File, lang: Lang): Promise<Extracted> {
     await task.destroy();
     return { texts: [{ name: file.name, content: pages.join("\n\n").slice(0, MAX_TEXT) }], images: [] };
   }
-  // Scanné : quelques pages en images, pour un modèle qui voit
+  // Scanned: a few pages as images, for a model that sees
   const images: ImagePart[] = [];
   const n = Math.min(doc.numPages, MAX_PDF_PAGES);
   for (let i = 1; i <= n; i++) {
@@ -171,11 +171,11 @@ async function readXlsx(file: File): Promise<TextPart> {
   return { name: file.name, content: parts.join("\n\n").slice(0, MAX_TEXT) };
 }
 
-/** Un fichier déposé, collé ou choisi → ce qui part avec le message. Erreur lisible sinon. */
+/** A dropped, pasted or picked file → what goes with the message. Readable error otherwise. */
 export async function extractFile(file: File, lang: Lang, index = 0): Promise<Extracted> {
   const t = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(lang, k, v);
   const kind = fileKind(file.name, file.type);
-  // Une capture collée s'appelle souvent « image.png » : on la numérote
+  // A pasted screenshot is often named "image.png": number it
   const name = kind === "image" && (!file.name || file.name === "image.png") ? `capture-${index + 1}.png` : file.name;
   if (kind === "refused") throw new FileError(t("file.refused", { name }));
   if (file.size > MAX_FILE_BYTES) throw new FileError(t("file.tooBig", { name, size: formatBytes(file.size, lang), max: formatBytes(MAX_FILE_BYTES, lang) }));
@@ -190,7 +190,7 @@ export async function extractFile(file: File, lang: Lang, index = 0): Promise<Ex
     if (kind === "xlsx") return { texts: [await readXlsx(file)], images: [] };
   } catch (e) {
     if (e instanceof FileError) throw e;
-    console.warn("[atelier] lecture de", name, ":", e); // le détail pour le journal, une phrase pour l'écran
+    console.warn("[atelier] could not read", name, ":", e); // the detail for the log, a sentence for the screen
     throw new Error(t("file.unreadable", { name }));
   }
   return { texts: [{ name, content: await readTextFile(file, undefined, lang) }], images: [] };
