@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
-# ─── Atelier — UN SEUL container : Ollama (GPU) + interface web + base SQLite ─────
-# Aucun autre service requis. Le GPU NVIDIA est obligatoire (voir docker/entrypoint.sh).
+# ─── Atelier — ONE container: Ollama (GPU) + web interface + SQLite database ─────
+# No other service required. The NVIDIA GPU is mandatory (see docker/entrypoint.sh).
 
 FROM node:24-bookworm-slim AS node
 
-# Base commune : l'image officielle Ollama (Ubuntu + bibliothèques CUDA) + Node 24.
+# Common base: the official Ollama image (Ubuntu + CUDA libraries) + Node 24.
 FROM ollama/ollama:latest AS base
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libstdc++6 ca-certificates \
@@ -14,7 +14,7 @@ COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-# ── Build : dépendances (better-sqlite3 compilé contre la glibc de l'image finale) + Next.js
+# ── Build: dependencies (better-sqlite3 compiled against the final image's glibc) + Next.js
 FROM base AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
@@ -26,7 +26,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
 RUN npm run build
 
-# ── Image finale
+# ── Final image
 FROM base AS run
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl tini \
@@ -37,7 +37,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/config ./config
-# Module natif SQLite : copié explicitement (le traçage standalone peut l'oublier)
+# Native SQLite module: copied explicitly (standalone tracing can miss it)
 COPY --from=build /app/node_modules/better-sqlite3 ./node_modules/better-sqlite3
 COPY --from=build /app/node_modules/bindings ./node_modules/bindings
 COPY --from=build /app/node_modules/file-uri-to-path ./node_modules/file-uri-to-path
@@ -57,8 +57,8 @@ ENV NODE_ENV=production \
     OLLAMA_KEEP_ALIVE=60m \
     OLLAMA_MAX_LOADED_MODELS=2 \
     OLLAMA_NUM_PARALLEL=1 \
-    # Cache de compilation des noyaux CUDA dans le volume persistant : sinon il est perdu à chaque
-    # recréation du container et le premier chargement de chaque modèle prend ~20 s de plus (#5)
+    # CUDA kernel compilation cache in the persistent volume: otherwise it's lost each time the
+    # container is recreated and the first load of each model takes ~20 s longer (#5)
     CUDA_CACHE_PATH=/root/.ollama/cuda-cache \
     CUDA_CACHE_MAXSIZE=1073741824 \
     NVIDIA_VISIBLE_DEVICES=all \

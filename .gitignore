@@ -9,5 +9,5 @@ next-env.d.ts
 logs/
 docker-compose.override.yml
 
-# Worker PDF.js copié au build (#28)
+# PDF.js worker copied at build time (#28)
 public/pdf.worker.min.mjs

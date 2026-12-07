@@ -1,9 +1,9 @@
-# ─── Atelier — un container (Ollama + interface + SQLite) + SearXNG, GPU obligatoire ──
-# Windows, Linux ou macOS, avec Docker. Installer avec `make setup` (détecte la machine) ; `make help`.
-# Sans GPU NVIDIA (Mac, CPU), make génère un docker-compose.override.yml qui retire la réservation GPU.
+# ─── Atelier — one container (Ollama + interface + SQLite) + SearXNG, GPU required ──
+# Windows, Linux or macOS, with Docker. Install with `make setup` (detects the machine); `make help`.
+# Without an NVIDIA GPU (Mac, CPU), make generates a docker-compose.override.yml that removes the GPU reservation.
 #
 #   http://localhost:3333   → interface
-#   http://localhost:11434  → API Ollama (pour VS Code / Continue / OpenCode), locale uniquement
+#   http://localhost:11434  → Ollama API (for VS Code / Continue / OpenCode), local only
 
 name: atelier
 
@@ -13,24 +13,24 @@ services:
     image: atelier:latest
     container_name: atelier
     ports:
-      # ATELIER_BIND=0.0.0.0 ouvre l'interface au réseau local (téléphone) : mettre un mot de passe dans Réglages → Général.
+      # ATELIER_BIND=0.0.0.0 opens the interface to the local network (phone): set a password in Settings → General.
       - "${ATELIER_BIND:-127.0.0.1}:${ATELIER_PORT:-3333}:3000"
       - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
     env_file:
       - path: .env
         required: false
     environment:
-      # SearXNG du compose par défaut ; une URL dans .env le remplace (DuckDuckGo reste le repli)
+      # The compose's SearXNG by default; a URL in .env replaces it (DuckDuckGo stays the fallback)
       SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
-      # Ollama dans le container (défaut) ; sur Mac, celui de la machine (ATELIER_OLLAMA=external, #20)
+      # Ollama in the container (default); on a Mac, the machine's (ATELIER_OLLAMA=external, #20)
       OLLAMA_URL: ${ATELIER_OLLAMA_URL:-http://127.0.0.1:11434}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       - searxng
     volumes:
-      - atelier_data:/data            # base SQLite (conversations, mémoire, projets) + logs
-      - atelier_models:/root/.ollama  # modèles téléchargés
+      - atelier_data:/data            # SQLite database (conversations, memory, projects) + logs
+      - atelier_models:/root/.ollama  # downloaded models
     deploy:
       resources:
         reservations:
@@ -40,13 +40,13 @@ services:
               capabilities: [gpu]
     restart: unless-stopped
 
-  # Métamoteur pour la recherche web (DuckDuckGo seul bloque les requêtes automatiques dès la
-  # 2e recherche). Joignable seulement par atelier, sur le réseau interne : aucun port publié.
+  # Metasearch engine for web search (DuckDuckGo alone blocks automated queries from the
+  # 2nd search). Reachable only by atelier, on the internal network: no published port.
   searxng:
     image: searxng/searxng:2026.12.6-8db8dcca1
     container_name: atelier-searxng
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET:-}   # générée dans .env par make init / make up
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}   # generated in .env by make init / make up
       SEARXNG_BASE_URL: http://searxng:8080/
     volumes:
       - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
