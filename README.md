@@ -162,22 +162,27 @@ Le profil est visible dans Réglages → Ta machine, avec un bouton pour téléc
 
 ## Commandes
 
-| Commande | Effet |
-|---|---|
-| `make setup` | Détecte la machine, remplit `.env`, construit et démarre (`make install` fait pareil) |
-| `make up` / `make down` / `make restart` | Démarrer, arrêter, redémarrer |
-| `make logs` | Logs en direct |
-| `make status` | GPU, modèles chargés, part en VRAM |
-| `make pack` | Télécharge le pack recommandé |
-| `make pull MODEL=…` | Télécharge un modèle |
-| `make models` | Modèles installés et en mémoire |
-| `make gpu` | `nvidia-smi` dans le container |
-| `make warmup` | Précharge le modèle par défaut |
-| `make backup` / `make restore FILE=…` | Sauvegarde ou restauration de la base |
-| `make reindex` | Recalcule les embeddings (après un changement d'`EMBED_MODEL`) |
-| `make clean` | Supprime les images orphelines et plafonne le cache de build à 3 Go (fait aussi après chaque build ; jamais les volumes) |
-| `make update` | `git pull` + rebuild |
-| `make nuke` | Supprime tout (base et modèles) |
+`make help` les affiche par catégorie. Les plus utiles :
+
+| Catégorie | Commande | Effet |
+|---|---|---|
+| Démarrer | `make setup` | Première installation : détecte la machine, remplit `.env`, construit et démarre |
+| | `make up` / `make down` / `make restart` | Démarrer, arrêter, redémarrer (conversations et modèles gardés) |
+| | `make open` | Ouvre l'interface |
+| | `make update` | Récupère la dernière version et reconstruit |
+| Voir ce qui se passe | `make status` | Carte graphique, modèles chargés, part en mémoire graphique |
+| | `make logs` | Journal en direct |
+| | `make models` | Modèles installés et chargés |
+| | `make usage` | Résumé de l'utilisation (modes, vitesses, alertes) |
+| Modèles | `make pack` / `make pull MODEL=…` / `make rm-model MODEL=…` | Comme Réglages → Modèles, en ligne de commande |
+| | `make warmup` | Précharge le modèle du quotidien |
+| Données | `make backup` / `make restore FILE=…` | Sauvegarde ou restauration de la base |
+| | `make password-reset` | Mot de passe oublié : le retire |
+| | `make reindex` | Recalcule l'indexation (après un changement d'`EMBED_MODEL`) |
+| Avancé | `make check-gpu`, `make rebuild`, `make shell`, `make db`… | Voir `make help` |
+| | `make clean` | Libère la place des vieilles images (fait aussi après chaque build ; jamais les conversations ni les modèles) |
+
+Il n'y a volontairement pas de commande qui efface tout.
 
 ## Configuration (`.env`)
 
