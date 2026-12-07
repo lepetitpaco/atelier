@@ -8,8 +8,8 @@ import { useMachineLine } from "./MachineSetup";
 import { useModels } from "./useModels";
 
 /**
- * Panneau « coup d'œil » (#24) : mémoire graphique, modèles chargés (décharger), téléchargements en
- * cours, la machine en une ligne, et le lien vers la page Réglages où tout se règle.
+ * "At a glance" panel (#24): graphics memory, loaded models (unload), downloads in
+ * progress, the machine in one line, and the link to the Settings page where everything is set.
  */
 export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClose: () => void; onChanged: () => void }) {
   const { t, lang } = useT();
@@ -21,7 +21,7 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
   const vramPct = gpu ? Math.round((gpu.vramUsedMb / gpu.vramTotalMb) * 100) : 0;
   const p = info?.profile;
   const missing = p ? p.pack.filter((id) => !info!.installed.some((i) => i.name === id || i.name === `${id}:latest`)) : [];
-  // Atelier propose de lui-même de faire de la place (#26) quand des modèles ne servent à aucun mode.
+  // Atelier offers on its own to free up space (#26) when models serve no mode.
   const unusedBytes = info ? planModels({ installed: info.installed, modes: info.modes, embed: info.embedModel }).unused.reduce((n, u) => n + u.bytes, 0) : 0;
 
   return (
@@ -132,7 +132,7 @@ export function ModelsPanel({ open, onClose, onChanged }: { open: boolean; onClo
                     className="btn btn-primary"
                     disabled={m.pulling.length > 0}
                     onClick={async () => {
-                      for (const id of missing) await m.pull(id); // l'un après l'autre
+                      for (const id of missing) await m.pull(id); // one after another
                     }}
                   >
                     <Download size={15} /> {t("pack.download", { size: missing.reduce((n, id) => n + (info.catalog.find((c) => c.id === id)?.sizeGb ?? 0), 0).toFixed(0) })}

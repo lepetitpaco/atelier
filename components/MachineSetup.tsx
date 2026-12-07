@@ -8,10 +8,10 @@ import { rolesByModel } from "@/lib/profiles";
 import { useT } from "./I18n";
 import type { ModelsState } from "./useModels";
 
-/** Nom d'un réglage dans la langue choisie. */
+/** A preset's name in the chosen language. */
 export const presetName = (p: Pick<PresetInfo, "label" | "labelEn">, lang: "fr" | "en") => (lang === "en" ? p.labelEn : p.label);
 
-/** Une ligne lisible sur la carte graphique (ou son absence). */
+/** One readable line about the graphics card (or its absence). */
 export function useMachineLine() {
   const { t } = useT();
   return (hw: { gpu: "nvidia" | "apple" | "none"; gpuName?: string; vramGb: number }) =>
@@ -23,9 +23,9 @@ export function useMachineLine() {
 }
 
 /**
- * « Ta machine » (#18, #24) : ce qu'Atelier a détecté, le réglage (recommandé en tête, même famille de
- * machine d'abord, les autres à part avec un avertissement), les modèles regroupés avec leurs usages, et
- * un bouton pour tout télécharger. Pas de jargon à l'écran.
+ * "Your machine" (#18, #24): what Atelier detected, the preset (recommended first, same machine family
+ * first, the others set apart with a warning), the models grouped with their uses, and
+ * a button to download everything. No jargon on screen.
  */
 export function MachineSetup({ m }: { m: ModelsState }) {
   const { t, lang } = useT();
@@ -128,7 +128,7 @@ export function MachineSetup({ m }: { m: ModelsState }) {
             </li>
           );
         })}
-        {/* Le modèle d'indexation (#26) : une pièce du moteur, pas un modèle de discussion. Téléchargé avec le reste. */}
+        {/* The indexing model (#26): a part of the engine, not a chat model. Downloaded with the rest. */}
         <li className="embed-line">
           <div className="grow">
             <b>{t("machine.embed")}</b>
@@ -148,7 +148,7 @@ export function MachineSetup({ m }: { m: ModelsState }) {
 
       {missing.length > 0 ? (
         <button type="button" className="btn btn-primary" onClick={async () => {
-            for (const id of missing) await m.pull(id); // l'un après l'autre : pas quatre gros téléchargements à la fois
+            for (const id of missing) await m.pull(id); // one after another: not four big downloads at once
           }} disabled={pulling}>
           {pulling ? <Loader2 size={15} className="spin" /> : <Download size={15} />}{" "}
           {pulling ? t("pack.downloading") : t("pack.download", { size: missingGb.toFixed(0) })}

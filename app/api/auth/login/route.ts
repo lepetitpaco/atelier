@@ -3,7 +3,7 @@ import { body, fail, json } from "../../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** POST { password } → cookie de session (un an). */
+/** POST { password } → session cookie (one year). */
 export async function POST(request: Request) {
   if (!passwordEnabled()) return json({ ok: true });
   if (tooManyTries()) return fail("tooMany", 429);

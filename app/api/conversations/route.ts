@@ -4,11 +4,11 @@ import { body, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** ?project=<id> | none (hors projet) | absent (toutes). */
+/** ?project=<id> | none (outside any project) | absent (all). */
 export async function GET(request: Request) {
   const p = new URL(request.url).searchParams.get("project");
   const list = listConversations(p === null ? undefined : p === "none" ? null : p);
-  // running : une réponse s'écrit en fond pour cette conversation (#9)
+  // running: a reply is being written in the background for this conversation (#9)
   return json({ conversations: list.map((c) => ({ ...c, running: isRunning(c.id) })) });
 }
 

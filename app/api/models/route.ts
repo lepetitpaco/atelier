@@ -9,7 +9,7 @@ import { fail, isModelName, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** Tout ce qu'il faut au gestionnaire de modèles : installés, chargés, catalogue, GPU, modes. */
+/** Everything the model manager needs: installed, loaded, catalog, GPU, modes. */
 export async function GET() {
   const [installed, loaded, gpu] = await Promise.all([
     listInstalled().catch(() => null),
@@ -20,11 +20,11 @@ export async function GET() {
   const profile = currentProfile();
   const catalog = CATALOG.map((m) => ({
     ...m,
-    // Recommandé = dans le pack du profil de cette machine (#18), sinon le choix du catalogue
+    // Recommended = in this machine's profile pack (#18), otherwise the catalog's pick
     recommended: profile ? profile.pack.some((p) => sameModel(p, m.id)) : m.recommended,
     installed: !!installed?.some((i) => sameModel(i.name, m.id)),
     fit: m.caps.includes("embed") ? "gpu" : fitsInVram(m.sizeGb, vramGb, kvCacheGb(m, config.contextTokens)),
-    // Comment il tourne sur CETTE machine (la vraie, pas le réglage imposé) : étiquette de la bibliothèque (#24)
+    // How it runs on THIS machine (the real one, not the forced preset): label from the library (#24)
     machineFit: m.caps.includes("embed") ? "whole" : profile ? (fitFor(profile.hardware, m.id, m.sizeGb) ?? null) : null,
     suits: m.caps.includes("embed") ? {} : suitsFor(m.id, m.sizeGb),
   }));
@@ -46,7 +46,7 @@ export async function GET() {
 /** DELETE /api/models?name=… */
 export async function DELETE(request: Request) {
   const name = new URL(request.url).searchParams.get("name");
-  if (!isModelName(name)) return fail("Nom de modèle invalide");
+  if (!isModelName(name)) return fail("Invalid model name");
   try {
     await deleteModel(name);
     return json({ ok: true });

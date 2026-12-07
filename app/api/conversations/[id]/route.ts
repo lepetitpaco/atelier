@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const conversation = getConversation(id);
   if (!conversation) return fail("Introuvable", 404);
-  // Pièces jointes (#28) : sans les données, l'image se charge par /api/attachments/:id
+  // Attachments (#28): without the data, the image loads through /api/attachments/:id
   const files = attachmentsByMessage(id);
   const messages = getMessages(id).map((m) => (files[m.id] ? { ...m, attachments: files[m.id] } : m));
   return json({ conversation, messages, context: usageFor(id), running: isRunning(id) });

@@ -6,7 +6,7 @@ import { modeLabel, modelBlurb, type Key } from "@/lib/i18n";
 import { useT } from "./I18n";
 import type { ModelsState } from "./useModels";
 
-/** Étiquette « tient / déborde / trop gros » pour cette machine (#24), calculée par lib/profiles.ts. */
+/** "fits / overflows / too big" label for this machine (#24), computed by lib/profiles.ts. */
 export function FitChip({ fit, gpu }: { fit: MachineFit | null; gpu: "nvidia" | "apple" | "none" }) {
   const { t } = useT();
   if (!fit) return null;
@@ -14,8 +14,8 @@ export function FitChip({ fit, gpu }: { fit: MachineFit | null; gpu: "nvidia" | 
   return <span className={`chip ${cls}`}>{t((fit === "whole" ? `fit.whole.${gpu}` : `fit.${fit}`) as Key)}</span>;
 }
 
-/** Un modèle du catalogue : présentation, étiquette pour la machine, usages, télécharger / charger / supprimer. */
-/** optional : carte de « Essayer d'autres modèles », bouton discret et mention « en option » pour ne pas pousser au téléchargement. */
+/** A catalog model: description, label for the machine, uses, download / load / delete. */
+/** optional: card from "Try other models", low-key button and "optional" mention so as not to push the download. */
 export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; m: ModelsState; roles?: string; optional?: boolean }) {
   const { t, lang } = useT();
   const info = m.info!;
@@ -25,8 +25,8 @@ export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; 
   const isLoaded = info.loaded.some((l) => l.name === model.id || l.name === `${model.id}:latest`);
   const pct = lang === "fr" ? " %" : "%";
   const embed = model.caps.includes("embed");
-  // Recommander et rendre le choix clair (#27) : à quoi on le suggère, pour quelle machine, et un mot
-  // honnête quand il n'irait pas bien sur celle-ci. Jamais d'interdiction : chacun choisit.
+  // Recommend and make the choice clear (#27): what it is suggested for, for which machine, and an honest
+  // word when it would not run well on this one. Never forbidden: everyone chooses.
   const suggested = (model.suggested ?? []).map((id) => info.modes.find((x) => x.id === id)).filter((x) => !!x).map((x) => modeLabel(x!, lang));
   const suits = [
     model.suits?.nvidia !== undefined ? t("suits.nvidia", { n: model.suits.nvidia }) : null,
@@ -106,7 +106,7 @@ export function ModelCard({ model, m, roles, optional }: { model: CatalogEntry; 
                 {m.busy === model.id ? <Loader2 size={13} className="spin" /> : <Rocket size={13} />} {isLoaded ? t("models.inMemory") : t("models.load")}
               </button>
             )}
-            {/* Le modèle d'indexation ne se supprime pas d'ici : sans lui, mémoire et dossiers liés ne retrouvent plus rien. */}
+            {/* The indexing model can't be deleted from here: without it, memory and linked folders find nothing anymore. */}
             {!embed && (
               <button
                 type="button"

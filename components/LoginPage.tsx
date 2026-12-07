@@ -4,7 +4,7 @@ import { useState } from "react";
 import { safeNext } from "@/lib/auth-client";
 import { useT } from "./I18n";
 
-/** Page de connexion (#29) : un seul champ, le mot de passe. */
+/** Login page (#29): a single field, the password. */
 export function LoginPage() {
   const { t } = useT();
   const [pw, setPw] = useState("");

@@ -3,7 +3,7 @@ import { json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** Recherche dans toutes les conversations (plein texte + sens). ?q=…&project=<id> */
+/** Searches all conversations (full text + meaning). ?q=…&project=<id> */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const q = (sp.get("q") ?? "").slice(0, 300);

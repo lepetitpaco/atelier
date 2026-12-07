@@ -1,6 +1,6 @@
 /**
- * Exécuté une fois au démarrage du serveur Next : ouvre la base, reprend les téléchargements
- * interrompus et précharge le modèle sur le GPU.
+ * Runs once when the Next server starts: opens the database, resumes interrupted
+ * downloads and preloads the model on the GPU.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -10,15 +10,15 @@ export async function register() {
   const { resumePending } = await import("./lib/pulls");
   const { startSystemWatch } = await import("./lib/usage");
   startSystemWatch();
-  // Laisse Ollama finir de démarrer, puis reprend et précharge sans bloquer le serveur.
+  // Let Ollama finish starting, then resume and preload without blocking the server.
   const { initProfile } = await import("./lib/hardware");
   setTimeout(async () => {
-    // Profil matériel (#18) : quels modèles pour cette machine, avant le préchargement
-    await initProfile().catch((err) => console.error("[atelier] profil matériel :", (err as Error).message));
+    // Hardware profile (#18): which models for this machine, before preloading
+    await initProfile().catch((err) => console.error("[atelier] hardware profile:", (err as Error).message));
     try {
       resumePending();
     } catch (err) {
-      console.error("[atelier] reprise des téléchargements impossible :", (err as Error).message);
+      console.error("[atelier] could not resume downloads:", (err as Error).message);
     }
     warmup().catch(() => {});
   }, 1500);

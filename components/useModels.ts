@@ -7,9 +7,9 @@ import { useT } from "./I18n";
 export type PullState = { percent?: number; status: string; error?: string; done?: boolean };
 
 /**
- * État des modèles partagé par le panneau « coup d'œil » et la page Réglages (#24) : infos (rafraîchies
- * toutes les 5 s quand `active`), téléchargements avec progression (rattachés à ceux déjà en cours côté
- * serveur), charger / décharger, supprimer en deux clics, modèle de chaque mode.
+ * Model state shared by the "at a glance" panel and the Settings page (#24): info (refreshed
+ * every 5 s when `active`), downloads with progress (reattached to those already running on the
+ * server), load / unload, two-click delete, each mode's model.
  */
 export function useModels(active: boolean, onChanged: () => void = () => {}) {
   const { t } = useT();
@@ -36,7 +36,7 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
     return () => clearInterval(timer);
   }, [active, load]);
 
-  // Flux de progression déjà ouverts (un seul par modèle)
+  // Progress streams already open (one per model)
   const attached = useRef(new Set<string>());
 
   const pull = useCallback(
@@ -60,7 +60,7 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
     [load, onChanged, t],
   );
 
-  // Téléchargements lancés ailleurs (autre onglet, ou repris après un redémarrage) : on s'y rattache.
+  // Downloads started elsewhere (another tab, or resumed after a restart): reattach to them.
   useEffect(() => {
     if (!active) return;
     api
@@ -69,7 +69,7 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
       .catch(() => {});
   }, [active, pull]);
 
-  /** Premier clic : arme (3 s) ; second clic : supprime. */
+  /** First click: arms (3 s); second click: deletes. */
   const remove = async (name: string) => {
     if (armed !== name) {
       setArmed(name);
@@ -86,7 +86,7 @@ export function useModels(active: boolean, onChanged: () => void = () => {}) {
     onChanged();
   };
 
-  /** Plusieurs d'un coup (#26), même garde : premier clic arme, second supprime, l'un après l'autre. */
+  /** Several at once (#26), same guard: first click arms, second deletes, one after another. */
   const removeMany = async (names: string[]) => {
     const key = "*";
     if (armed !== key) {

@@ -6,7 +6,7 @@ import { json } from "../../_lib";
 export const dynamic = "force-dynamic";
 export const maxDuration = 3600;
 
-/** Recalcule les embeddings manquants. ?all=1 efface d'abord tous les vecteurs (changement d'EMBED_MODEL). */
+/** Recomputes missing embeddings. ?all=1 first erases all vectors (EMBED_MODEL change). */
 export async function POST(request: Request) {
   if (new URL(request.url).searchParams.get("all")) {
     db().exec(`UPDATE messages SET embedding = NULL; UPDATE memories SET embedding = NULL;`);

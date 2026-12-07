@@ -5,8 +5,8 @@ import { body, fail, json } from "../../_lib";
 export const dynamic = "force-dynamic";
 
 /**
- * PUT { current?, next } → définit ou change le mot de passe ; DELETE { current } → le retire.
- * Sous /api/auth/ (ouvert par le garde) : l'ancien mot de passe est donc toujours exigé s'il y en a un.
+ * PUT { current?, next } → sets or changes the password; DELETE { current } → removes it.
+ * Under /api/auth/ (left open by the guard): so the old password is always required if there is one.
  */
 export async function PUT(request: Request) {
   const { current, next } = await body<{ current: string; next: string }>(request);

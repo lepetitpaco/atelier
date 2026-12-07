@@ -1,6 +1,6 @@
 /* ─── Atelier — interface ──────────────────────────────────────────────────────
-   Cockpit sombre, accent ambre + cyan, coins coupés, typo mono pour les libellés.
-   Aucune police distante : tout est local. */
+   Dark cockpit, amber + cyan accent, cut corners, mono type for labels.
+   No remote fonts: everything is local. */
 
 :root {
   --bg: #0a0c0f;
@@ -179,7 +179,7 @@ kbd {
   text-decoration: underline;
 }
 
-/* ── Boutons, champs, puces ─────────────────────────────────────────────── */
+/* ── Buttons, inputs, chips ─────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -350,7 +350,7 @@ select:focus {
   accent-color: var(--amber);
 }
 
-/* couleurs de projet */
+/* project colors */
 .c-amber { --pc: var(--amber); }
 .c-cyan { --pc: var(--cyan); }
 .c-magenta { --pc: var(--magenta); }
@@ -366,7 +366,7 @@ select:focus {
   display: inline-block;
 }
 
-/* ── Mise en page ───────────────────────────────────────────────────────── */
+/* ── Layout ─────────────────────────────────────────────────────────────── */
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
@@ -380,7 +380,7 @@ select:focus {
   position: relative;
 }
 
-/* ── Barre latérale ─────────────────────────────────────────────────────── */
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -621,7 +621,7 @@ button.conv-row {
   color: var(--fg-faint);
 }
 
-/* ── Barre du haut ──────────────────────────────────────────────────────── */
+/* ── Top bar ────────────────────────────────────────────────────────────── */
 .topbar {
   display: flex;
   align-items: center;
@@ -711,7 +711,7 @@ button.conv-row {
   }
 }
 
-/* jauge de contexte */
+/* context gauge */
 .ctx {
   position: relative;
 }
@@ -757,7 +757,7 @@ button.conv-row {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
   animation: pop 0.14s var(--ease);
 }
-/* « Ta machine » (#18) : profil, réglage, modèles par usage */
+/* "Your machine" (#18): profile, preset, models by use */
 .machine .machine-head {
   display: flex;
   align-items: center;
@@ -795,7 +795,7 @@ button.conv-row {
   margin: 0 0 12px;
   padding-left: 18px;
 }
-/* Premier lancement : aucun modèle installé */
+/* First launch: no model installed */
 .first-run {
   margin: 0 auto 18px;
   padding: 16px 18px;
@@ -807,7 +807,7 @@ button.conv-row {
   margin: 4px 0 12px;
   color: var(--fg-muted);
 }
-/* Mémoire de travail (#15) dans la jauge de contexte */
+/* Working memory (#15) in the context gauge */
 .ctx-pop:has(.ctx-memo) {
   width: min(440px, calc(100vw - 32px));
 }
@@ -845,7 +845,7 @@ button.conv-row {
   font-weight: 500;
 }
 
-/* jauges */
+/* gauges */
 .meter {
   height: 6px;
   background: var(--raised-2);
@@ -868,7 +868,7 @@ button.conv-row {
   color: var(--fg-muted);
 }
 
-/* bandeaux */
+/* banners */
 .banner {
   display: flex;
   align-items: center;
@@ -919,7 +919,7 @@ button.conv-row {
   }
 }
 
-/* ── Fil de discussion ──────────────────────────────────────────────────── */
+/* ── Chat thread ────────────────────────────────────────────────────────── */
 .thread-wrap {
   flex: 1;
   min-height: 0;
@@ -1024,7 +1024,7 @@ button.conv-row {
 .stats .ok {
   color: var(--ok);
 }
-/* Mode choisi par Auto (#8) : survol = la raison */
+/* Mode picked by Auto (#8): hover = the reason */
 .stats .auto-chip {
   color: var(--cyan);
   cursor: help;
@@ -1106,7 +1106,7 @@ button.conv-row {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
-/* réflexion */
+/* thinking */
 .thinking {
   border-left: 2px solid var(--border-bright);
   padding-left: 10px;
@@ -1147,7 +1147,7 @@ button.conv-row {
   }
 }
 
-/* outils */
+/* tools */
 .tool {
   border: 1px solid var(--border);
   background: rgba(var(--cyan-rgb), 0.03);
@@ -1352,7 +1352,7 @@ button.conv-row {
   padding: 0;
 }
 
-/* ── Écran vide ─────────────────────────────────────────────────────────── */
+/* ── Empty screen ───────────────────────────────────────────────────────── */
 .empty {
   flex: 1;
   overflow-y: auto;
@@ -1431,8 +1431,8 @@ button.conv-row {
   --bc: var(--amber);
   background-color: rgba(var(--amber-rgb), 0.07);
 }
-/* Coins biseautés : clip-path découpe aussi la bordure, ce qui laissait les deux
-   coins coupés sans trait. On redessine les diagonales dans la couleur --bc. */
+/* Bevelled corners: clip-path also cuts the border, which left the two
+   cut corners without a stroke. The diagonals are redrawn in the --bc color. */
 .mode-card,
 .model-card {
   background-image:
@@ -1467,7 +1467,7 @@ button.conv-row {
   border-color: var(--cyan);
 }
 
-/* ── Saisie ─────────────────────────────────────────────────────────────── */
+/* ── Input ──────────────────────────────────────────────────────────────── */
 .composer {
   padding: 6px 18px 16px;
   max-width: 864px;
@@ -1494,7 +1494,7 @@ button.conv-row {
 .composer-box:focus-within {
   border-color: rgba(var(--amber-rgb), 0.7);
 }
-/* coins en crochets (pas de clip-path : il couperait le menu des modes) */
+/* bracket corners (no clip-path: it would cut the mode menu) */
 .composer-box::before,
 .composer-box::after {
   content: "";
@@ -1564,7 +1564,7 @@ button.conv-row {
 .attachment button:hover {
   color: var(--bad);
 }
-/* Chemin lié : lu sur place, en cyan pour le distinguer d'une pièce jointe copiée */
+/* Linked path: read in place, in cyan to tell it apart from a copied attachment */
 .attachment.linked {
   border-color: rgba(var(--cyan-rgb), 0.45);
 }
@@ -1576,7 +1576,7 @@ button.conv-row {
   border-color: var(--warn);
   color: var(--warn);
 }
-/* File d'attente des messages écrits pendant une réponse */
+/* Queue of messages written during a reply */
 .queue {
   display: flex;
   flex-direction: column;
@@ -1677,7 +1677,7 @@ button.conv-row {
   color: var(--bg);
 }
 
-/* sélecteur de mode */
+/* mode picker */
 .mode-picker {
   position: relative;
 }
@@ -1788,7 +1788,7 @@ button.conv-row {
   color: var(--cyan);
 }
 
-/* ── Tiroirs (mémoire, modèles, projet) ─────────────────────────────────── */
+/* ── Drawers (memory, models, project) ──────────────────────────────────── */
 .drawer {
   position: fixed;
   top: 0;
@@ -1877,7 +1877,7 @@ button.conv-row {
   border-bottom-color: var(--amber);
 }
 
-/* mémoire */
+/* memory */
 .mem-add {
   display: flex;
   flex-direction: column;
@@ -1912,7 +1912,7 @@ button.conv-row {
   gap: 8px;
 }
 
-/* projet */
+/* project */
 .colors {
   display: flex;
   gap: 8px;
@@ -1972,7 +1972,7 @@ button.conv-row {
   border-top: 1px solid var(--border);
 }
 
-/* modèles */
+/* models */
 .panel {
   margin-bottom: 6px;
 }
@@ -2162,7 +2162,7 @@ button.conv-row {
   }
 }
 @media (pointer: coarse) {
-  /* au doigt : actions visibles seulement sur la conversation ouverte, pour laisser la place aux titres */
+  /* touch: actions visible only on the open conversation, to leave room for titles */
   .conv-row.active .conv-actions,
   .msg-actions {
     display: flex;
@@ -2182,7 +2182,7 @@ button.conv-row {
   }
 }
 
-/* ── Page Réglages (#24) : onglets à gauche, contenu qui défile ; onglets en haut sous 760 px ── */
+/* ── Settings page (#24): tabs on the left, scrolling content; tabs on top below 760 px ── */
 .settings {
   display: flex;
   flex-direction: column;
@@ -2374,7 +2374,7 @@ button.conv-row {
   }
 }
 @media (max-width: 480px) {
-  /* La langue reste dans l'onglet Général ; les onglets sans icône tiennent sur 320 px */
+  /* Language stays in the General tab; icon-less tabs fit in 320 px */
   .settings-lang {
     display: none;
   }
@@ -2448,7 +2448,7 @@ button.conv-row {
   max-width: 100%;
 }
 
-/* Pièces jointes images (#28) */
+/* Image attachments (#28) */
 .image-attachments {
   display: flex;
   flex-wrap: wrap;
@@ -2507,7 +2507,7 @@ button.conv-row {
   }
 }
 
-/* Connexion et mot de passe (#29) */
+/* Login and password (#29) */
 .login {
   min-height: 100dvh;
   display: grid;

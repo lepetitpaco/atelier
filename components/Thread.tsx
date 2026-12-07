@@ -12,7 +12,7 @@ import { MODE_ICONS } from "./icons";
 
 const FILE_RE = /\n*<fichier nom="([^"]+)">[\s\S]*?<\/fichier>/g;
 
-/** Sépare le texte tapé des fichiers joints (affichés en pastilles). */
+/** Separates the typed text from attached files (shown as chips). */
 function splitUser(content: string): { text: string; files: string[] } {
   const files = [...content.matchAll(FILE_RE)].map((m) => m[1]);
   return { text: content.replace(FILE_RE, "").trim(), files };
@@ -45,7 +45,7 @@ function CopyBtn({ text }: { text: string }) {
         try {
           await navigator.clipboard.writeText(text);
         } catch {
-          /* contexte non sécurisé */
+          /* insecure context */
         }
         setOk(true);
         setTimeout(() => setOk(false), 1200);
@@ -98,10 +98,10 @@ export function Thread({
   onEdit: (userId: number, content: string) => void;
   onOpenConversation: (id: string) => void;
   onSuggestion: (text: string) => void;
-  /** Aucun modèle de discussion installé : écran de bienvenue (#18). */
+  /** No chat model installed: welcome screen (#18). */
   needsSetup?: boolean;
   onSetup?: () => void;
-  /** Nom court de la carte (ex. « RTX 4070 SUPER ») pour l'accroche ; null = sans. */
+  /** Short card name (e.g. "RTX 4070 SUPER") for the tagline; null = none. */
   machine?: string | null;
 }) {
   const { t, tp, lang } = useT();

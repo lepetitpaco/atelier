@@ -10,7 +10,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   return json({ files: listFiles(id) });
 }
 
-/** Ajoute un fichier texte (lu côté navigateur) : { name, content }. */
+/** Adds a text file (read in the browser): { name, content }. */
 export async function POST(request: Request, { params }: Ctx) {
   const { id } = await params;
   const b = await body<{ name: string; content: string }>(request);

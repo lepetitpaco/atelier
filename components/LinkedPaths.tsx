@@ -5,7 +5,7 @@ import { AlertTriangle, FileText, Folder, Link2, Loader2, RefreshCw, X } from "l
 import { api, type LinkInfo } from "@/lib/client";
 import { useT } from "./I18n";
 
-/** Chemin pas encore lié (nouvelle conversation) : vérifié, envoyé avec le premier message. */
+/** Path not linked yet (new conversation): checked, sent with the first message. */
 export type PendingLink = { path: string; display: string; kind: "file" | "dir" };
 
 const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
@@ -17,7 +17,7 @@ function stateOf(l: LinkInfo, { t, tp }: Pick<ReturnType<typeof useT>, "t" | "tp
   return { label: l.error ? `${files} · ${l.error}` : files, busy: false, warn: !!l.error };
 }
 
-/** Liens d'une conversation ou d'un projet, rechargés tant qu'une indexation tourne. */
+/** Links of a conversation or project, reloaded while indexing runs. */
 export function useLinks(owner: { conversationId?: string | null; projectId?: string | null }) {
   const [links, setLinks] = useState<LinkInfo[]>([]);
   const key = owner.conversationId ? `c:${owner.conversationId}` : owner.projectId ? `p:${owner.projectId}` : "";
@@ -40,7 +40,7 @@ export function useLinks(owner: { conversationId?: string | null; projectId?: st
   return { links, reload: load };
 }
 
-/** Champ « chemin à lier » : vérifie le chemin côté serveur avant de l'accepter. */
+/** "Path to link" input: checks the path server-side before accepting it. */
 export function LinkInput({ onLinked, onCancel, autoFocus }: { onLinked: (p: PendingLink) => Promise<void> | void; onCancel?: () => void; autoFocus?: boolean }) {
   const { t } = useT();
   const [value, setValue] = useState("");
@@ -92,7 +92,7 @@ export function LinkInput({ onLinked, onCancel, autoFocus }: { onLinked: (p: Pen
   );
 }
 
-/** Puces compactes (champ de saisie). */
+/** Compact chips (input field). */
 export function LinkChips({
   links,
   pending,
@@ -136,7 +136,7 @@ export function LinkChips({
   );
 }
 
-/** Liste détaillée (panneau de projet). */
+/** Detailed list (project panel). */
 export function LinkList({ projectId }: { projectId: string }) {
   const i18n = useT();
   const { t } = i18n;

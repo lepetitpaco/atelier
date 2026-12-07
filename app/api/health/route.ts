@@ -6,7 +6,7 @@ import { json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** ?light=1 : simple « je suis vivant » (healthcheck Docker). Sinon l'état complet. */
+/** ?light=1: a simple "I'm alive" (Docker healthcheck). Otherwise the full status. */
 export async function GET(request: Request) {
   let dbOk = true;
   try {

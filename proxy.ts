@@ -1,7 +1,7 @@
 /**
- * Garde central (#29) : quand un mot de passe est défini (Réglages → Général), toute page et toute API
- * demandent la session, sauf la connexion et la santé courte (healthcheck Docker). Pages → /login, API → 401.
- * Sans mot de passe, rien ne change.
+ * Central guard (#29): when a password is set (Settings → General), every page and every API
+ * requires the session, except login and the light health check (Docker healthcheck). Pages → /login, API → 401.
+ * Without a password, nothing changes.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath, SESSION_COOKIE } from "@/lib/auth";

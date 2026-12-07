@@ -3,7 +3,7 @@ import { body, fail, json } from "../_lib";
 
 export const dynamic = "force-dynamic";
 
-/** ?q=recherche  ?project=<id> (global + projet) | global | absent (tout). */
+/** ?q=search  ?project=<id> (global + project) | global | absent (everything). */
 export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const p = sp.get("project");
